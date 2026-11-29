@@ -2,6 +2,18 @@ name: Web console (GitHub Pages)
 
 # The Emulator Console (web/, from the emulink submodule): the page the
 # firmware advertises as its WebUSB landing page (esp-cpp.github.io/<repo>/).
+#
+# Next to it, firmware/latest/ holds the latest main build's flash images and
+# a manifest.json for the console's Full flash:
+#   {version, project, chip, commit, built, files: [{offset, path, role}]}
+# The offsets come from the build's flasher_args.json; the version, project
+# and build time from the app image's own description (what the firmware
+# reports). A page cannot fetch a CI artifact itself (that takes a token), so
+# the images are published here.
+#
+# Runs when the console changes, by hand, and after each successful "Build
+# and Package Main" of a push to main (so the published firmware follows main).
+#
 # Needs Settings -> Pages -> Source: GitHub Actions.
 on:
   push:
@@ -9,12 +21,17 @@ on:
     paths:
       - 'components/emulink'
       - '.github/workflows/pages.yml'
+  workflow_run:
+    workflows: ["Build and Package Main"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read # (the build's artifact)
 
 concurrency:
   group: pages
@@ -22,6 +39,11 @@ concurrency:
 
 jobs:
   deploy:
+    # after a build: only a successful one, of a push to main
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -30,11 +52,72 @@ jobs:
       - uses: actions/checkout@v4
       - name: The emulink submodule (only it)
         run: git submodule update --init components/emulink
-      - name: Check the scripts parse
-        run: for f in components/emulink/web/*.js; do node --check "$f"; done
+      - name: Check the scripts parse (as ES modules) and the flasher's tests pass
+        run: |
+          for f in components/emulink/web/*.js; do node --input-type=module --check < "$f" || exit 1; done
+          node components/emulink/web/test/flasher_test.mjs
+      - name: Assemble the site (the console + the latest main build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          mkdir -p site
+          cp -r components/emulink/web/. site/
+          rm -rf site/test
+          fw=site/firmware/latest
+          mkdir -p "$fw"
+          if [ -z "${RUN_ID:-}" ]; then
+            RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow package_main.yml --branch main --event push \
+                       --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          fi
+          if [ -z "$RUN_ID" ] || ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name firmware-binaries --dir artifact; then
+            echo "No main build to publish: the console goes out without firmware"
+            rm -rf site/firmware
+            exit 0
+          fi
+          sha=$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
+          # manifest.json: every image flasher_args.json lists (the artifact
+          # keeps the build's folders: bootloader/, partition_table/,
+          # updater/), copied flat next to it, with its offset and role; fail
+          # if one is missing. The app's esp_app_desc_t (after the image and
+          # first segment headers) names its version, project and build time.
+          python3 - artifact "$fw" "$sha" <<'EOF'
+          import json, os, shutil, struct, sys
+          art, fw, sha = sys.argv[1], sys.argv[2], sys.argv[3]
+          args = json.load(open(os.path.join(art, "flasher_args.json")))
+          roles = {}
+          for role, entry in args.items():
+              if isinstance(entry, dict) and "offset" in entry and "file" in entry:
+                  roles[int(entry["offset"], 16)] = role
+          files = []
+          for offset, path in sorted(args["flash_files"].items(), key=lambda kv: int(kv[0], 16)):
+              name = os.path.basename(path)
+              src = next((p for p in (os.path.join(art, path), os.path.join(art, name)) if os.path.isfile(p)), None)
+              if not src:
+                  sys.exit(f"{path} (flash offset {offset}) is not in the build's artifact")
+              shutil.copyfile(src, os.path.join(fw, name))
+              files.append({"offset": int(offset, 16), "path": name, "role": roles.get(int(offset, 16), "")})
+          app = next(f for f in files if f["role"] == "app")
+          desc = open(os.path.join(fw, app["path"]), "rb").read(24 + 8 + 256)[24 + 8:]
+          if struct.unpack_from("<I", desc, 0)[0] != 0xABCD5432:
+              sys.exit(app["path"] + " has no app description")
+          text = lambda o, n: desc[o:o + n].split(b"\0")[0].decode()
+          manifest = {
+              "version": text(16, 32),
+              "project": text(48, 32),
+              "chip": args.get("extra_esptool_args", {}).get("chip", ""),
+              "commit": sha,
+              "built": text(96, 16) + " " + text(80, 16) + " UTC",
+              "files": files,
+          }
+          json.dump(manifest, open(os.path.join(fw, "manifest.json"), "w"), indent=2)
+          print(json.dumps(manifest, indent=2))
+          EOF
+          ls -la "$fw"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: components/emulink/web
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4

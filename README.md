@@ -89,7 +89,9 @@ interface with boxart, save states, and settings.
   ([emu-ui](https://github.com/esp-cpp/emu-ui)).
 - 🌐 **Web console** — plug into a computer and Chrome or Edge offers a control
   panel: watch and play the screen, manage games and boxart, browse the SD
-  card, change settings, and update the firmware, with nothing to install.
+  card, change settings, and update the firmware, with nothing to install. Its
+  **Full flash** writes the latest main build from the browser, Android
+  included.
 - 🛠️ **Fully open hardware** — 3D-printable GBC-style case and an open PCB
   (Fusion/Eagle **and** [atopile](https://atopile.io) + [KiCad](https://kicad.org)),
   all included in this repo.
@@ -231,6 +233,12 @@ published with every release.
 
    (The version in the filename matches the release you downloaded.)
 
+Or flash it from the browser, with nothing to download: open the
+[web console](https://esp-cpp.github.io/esp-box-emu/) in Chrome or Edge (on a
+desktop or Android) and use its **Full flash** tab. That writes the latest main
+build. A box without this firmware yet goes into download mode when you hold its
+BOOT button while resetting it.
+
 Then [set up a micro-SD card](#roms-and-sd-card-setup) with your ROMs and you're
 ready to play.
 
@@ -273,6 +281,15 @@ What you can do from each tab:
   services on the link; restart the emulator (or into download mode for
   `idf.py flash`), and **Update firmware**, which restarts into the updater and
   opens the espp OTA console to send a new `build/esp-box-emu.bin`.
+- 🧰 **Full flash**: writes a whole build through the ROM download mode
+  (esptool-js): bootloader, partition table, OTA data, the emulator and its
+  updater. The images are the latest main build, which the Pages workflow
+  publishes next to the page, or your own build's files. The page restarts the
+  box into download mode, then you pick its port.
+  - A box that no longer starts can be flashed too, without a connection.
+  - On Android the port is opened over WebUSB, since Android's Web Serial
+    does not list it.
+  - The SD card and NVS are left alone.
 - 📜 **Console**: the device's log over Web Serial (pick the console's port),
   with a line filter, auto-follow, and save to a file.
 
@@ -348,7 +365,9 @@ idf.py -p PORT flash monitor
 The updater (`updater/`) is what over-USB updates (`tools/emulink`) reboot
 into, and what a bad update rolls back to, so build it before the first
 flash: the emulator's `idf.py flash` then writes both. After that, updates
-can go over USB with `emulink ota`.
+can go over USB with `emulink ota`. The web console's **Full flash** also
+writes a whole build, bootloader and updater included, from your build's
+files.
 
 Replace `PORT` with your board's serial port. To exit the monitor, type
 `Ctrl-]`.
