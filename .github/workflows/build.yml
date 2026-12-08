@@ -57,7 +57,7 @@ jobs:
         command: 'idf.py build && idf.py size --format json2 --output-file build/idf_size.json'
 
     - name: Determine Size Delta
-      uses: esp-cpp/esp-idf-size-delta@feat/build-command
+      uses: esp-cpp/esp-idf-size-delta@v1
       if: ${{ matrix.test.name == 'box-emu' }}
       with:
         app_name: ${{ env.APP_NAME }}
