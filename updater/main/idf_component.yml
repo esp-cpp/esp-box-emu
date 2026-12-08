@@ -1,7 +1,7 @@
 ## IDF Component Manager Manifest File
 dependencies:
-  idf: '>=6.0'
-  espp/usb_device: '>=1.4.2'
-  espp/ota: '>=1.4.2'
-  espp/dispatcher: '>=1.4.2'
-  espp/system: '>=1.4.2'
+  idf: '>=6.1'
+  espp/usb_device: '>=1.5.1'
+  espp/ota: '>=1.5.1'
+  espp/dispatcher: '>=1.5.1'
+  espp/system: '>=1.5.1'

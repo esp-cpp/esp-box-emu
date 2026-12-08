@@ -79,7 +79,7 @@ public:
   void audio_sample_rate(int rate);
   uint32_t audio_sample_rate() const { return Bsp::get().audio_sample_rate(); }
   void play_audio(const uint8_t *data, size_t size) { Bsp::get().play_audio(data, size); }
-  void play_audio(const std::vector<uint8_t> &data) { Bsp::get().play_audio(data); }
+  void play_audio(const std::vector<uint8_t> &data) { Bsp::get().play_audio(std::span<const uint8_t>(data)); }
 
   /// The Version of the BoxEmu
   enum class Version {
