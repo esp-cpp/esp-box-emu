@@ -33,6 +33,14 @@ add_custom_command(TARGET ${COMPONENT_LIB} POST_BUILD
   VERBATIM)
 core_overlay_rebuild_on(${CMAKE_CURRENT_LIST_DIR}/symbol_renames.syms)
 
+# Jump tables for the core's switch statements (the interpreter's opcode
+# dispatch). ESP-IDF turns them off for everything, because a table in flash
+# breaks code that must run while the cache is disabled; this core runs with
+# the cache on (its code from the PSRAM overlay, its tables in flash .rodata,
+# which tools/core_overlay.py allows for a core's own data). Measured on the
+# box: 13% less CPU per frame (Metal Gear, 7.4 -> 6.5 ms).
+target_compile_options(${COMPONENT_LIB} PRIVATE -fjump-tables -ftree-switch-conversion)
+
 # Its code goes into the code overlay (components/core_overlay): in PSRAM only
 # while one of its games runs
 core_overlay_archive(msx)
