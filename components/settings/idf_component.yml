@@ -1,5 +1,5 @@
 ## IDF Component Manager Manifest File
 dependencies:
-  idf: '>=5.5'
+  idf: '>=6.1'
   # versioned settings file with forward migration
-  espp/persistent_data: '>=1.4.2'
+  espp/persistent_data: '>=1.5.1'
