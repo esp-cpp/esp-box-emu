@@ -715,6 +715,14 @@ bool BoxEmu::initialize_usb_device() {
   config.serial_number = "esp-box-emu";
   config.max_power_ma = 500;
   config.log_level = espp::Logger::Verbosity::WARN;
+  // TinyUSB's task above the games' work on core 1 (the video task at 20, the
+  // audio task at 21): at its default 5 a core kept busy can leave the host's
+  // requests unanswered until it resets and drops the device (the Tab5 did,
+  // with the game still running). It runs for USB events: the console's and
+  // the link's transfers are short (devlink's task handles the requests, at
+  // 5), and the SD card drive's reads and writes happen only while no game
+  // runs (the card is not handed over during one).
+  config.task_config.priority = 21;
   // the console: logs on this CDC port (teed to UART0)
   espp::UsbDevice::CdcFunction cdc;
   cdc.interface_name = "ESP-Box-Emu console";
