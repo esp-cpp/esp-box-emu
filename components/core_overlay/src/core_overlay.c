@@ -18,6 +18,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "sdkconfig.h"
@@ -203,6 +204,7 @@ static bool read_core(const member_t *m, uint8_t *dst, size_t span, int64_t *rea
 #endif
   const size_t chunk = bounce ? CORE_BOUNCE : CORE_CHUNK;
   size_t done = 0;
+  uint32_t crc = 0;
   while (done < m->size) {
     const size_t want = m->size - done < chunk ? m->size - done : chunk;
     const ssize_t got = read(fd, bounce ? bounce : dst + done, want);
@@ -210,10 +212,14 @@ static bool read_core(const member_t *m, uint8_t *dst, size_t span, int64_t *rea
       break;
     }
     if (bounce) {
+      // (the CRC of what came off the card, from internal RAM: no second
+      // pass over the PSRAM block)
+      crc = esp_rom_crc32_le(crc, bounce, (size_t)got);
       memcpy(dst + done, bounce, (size_t)got);
     }
     done += (size_t)got;
   }
+  const bool crc_done = bounce != NULL;
   heap_caps_free(bounce);
   close(fd);
   // and after: what reached the block through the CPU (the file system copies
@@ -227,7 +233,9 @@ static bool read_core(const member_t *m, uint8_t *dst, size_t span, int64_t *rea
          (unsigned)m->size);
     return false;
   }
-  const uint32_t crc = esp_rom_crc32_le(0, dst, m->size);
+  if (!crc_done) {
+    crc = esp_rom_crc32_le(0, dst, m->size);
+  }
   const int64_t t2 = esp_timer_get_time();
   if (crc != crc_expected) {
     fail(m->name,
@@ -380,26 +388,41 @@ int core_overlay_core_files(char *dir, unsigned dir_size) {
   return n;
 }
 
-void core_overlay_report(void) {
-  core_header_t *h = heap_caps_aligned_alloc(32, CORE_HEADER_SIZE, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-  if (!h) {
-    return;
+bool core_overlay_core_file(int i, const char **core, unsigned *file_size) {
+  for (int k = 0; k < NUM_MEMBERS; k++) {
+    if (s_members[k].size > 0 && i-- == 0) {
+      *core = s_members[k].name;
+      *file_size = CORE_HEADER_SIZE + (unsigned)s_members[k].size;
+      return true;
+    }
   }
-  char path[64];
+  return false;
+}
+
+void core_overlay_report(void) {
+  // one pass over the folder, names and sizes only (each file's header and
+  // CRC are checked when its core loads)
+  char dir[32], path[64], wrong[96] = "";
+  core_dir(dir, sizeof dir);
   int ok = 0, needed = 0;
   for (int i = 0; i < NUM_MEMBERS; i++) {
     if (s_members[i].size == 0) {
       continue;
     }
     needed++;
-    const int fd = open_core(&s_members[i], h, path, sizeof path); // (logs what is wrong)
-    if (fd >= 0) {
-      close(fd);
+    struct stat st;
+    snprintf(path, sizeof path, "%s/%s.bin", dir, s_members[i].name);
+    if (stat(path, &st) == 0 && (size_t)st.st_size == CORE_HEADER_SIZE + s_members[i].size) {
       ok++;
+    } else if (strlen(wrong) + strlen(s_members[i].name) + 2 < sizeof wrong) {
+      strcat(wrong, " ");
+      strcat(wrong, s_members[i].name);
     }
   }
-  heap_caps_free(h);
-  s_error[0] = '\0';
-  core_dir(path, sizeof path);
-  ESP_LOGI(TAG, "%d of %d core files ready in %s", ok, needed, path);
+  if (ok == needed) {
+    ESP_LOGI(TAG, "all %d core files in %s", needed, dir);
+  } else {
+    ESP_LOGW(TAG, "%d of %d core files in %s (missing or another size:%s): their games cannot start", ok, needed, dir,
+             wrong);
+  }
 }

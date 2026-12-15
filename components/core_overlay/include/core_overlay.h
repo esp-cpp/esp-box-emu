@@ -41,8 +41,12 @@ const char *core_overlay_error(void);
 /// there.
 int core_overlay_core_files(char *dir, unsigned dir_size);
 
-/// Log how many of the core files this firmware needs are on the card (and
-/// what is wrong with the others). After the card is mounted.
+/// The i-th file this firmware needs there (0 .. core_overlay_core_files() - 1):
+/// its core (the file is <core>.bin) and its size in bytes; false past the end.
+bool core_overlay_core_file(int i, const char **core, unsigned *file_size);
+
+/// Log how many of the core files this firmware needs are on the card at
+/// their size (one line; the others named). After the card is mounted.
 void core_overlay_report(void);
 
 #ifdef __cplusplus

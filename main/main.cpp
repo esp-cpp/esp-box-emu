@@ -139,9 +139,17 @@ extern "C" void app_main(void) {
   DevLink devlink({.device_name = "ESP-Box-Emu", .firmware = esp_app_get_description()->version});
   devlink.register_module(control);
   {
-    // where this firmware's core files go, for the link's hosts to copy them
+    // where this firmware's core files go and which it needs, for the link's
+    // hosts to check the card and copy them there
     char dir[48];
-    if (const int n = core_overlay_core_files(dir, sizeof dir)) control.set_core_files(dir, n);
+    std::vector<std::pair<std::string, uint32_t>> files;
+    const int n = core_overlay_core_files(dir, sizeof dir);
+    const char *core;
+    unsigned size;
+    for (int i = 0; i < n && core_overlay_core_file(i, &core, &size); i++) {
+      files.emplace_back(std::string(core) + ".bin", size);
+    }
+    control.set_core_files(dir, files);
   }
   // up and running: an update that got this far is good (else the bootloader
   // rolls back to the previous firmware on the next reset)
