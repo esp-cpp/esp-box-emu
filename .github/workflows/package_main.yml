@@ -44,6 +44,9 @@ jobs:
       run: |
         # zip the firmware bin files and flash args
         zip -j -r firmware-binaries.zip build/esp-box-emu.bin build/bootloader/bootloader.bin build/partition_table/partition-table.bin build/ota_data_initial.bin build/updater/esp-box-emu-updater.bin build/flash_args build/flasher_args.json build/esptool_version.txt
+        # and the game cores' files for the SD card (cores/: their code runs
+        # from the card, see components/core_overlay/overlay.ld), as a folder
+        (cd build && zip -r ../firmware-binaries.zip cores)
 
     - name: Upload Build Outputs
       uses: actions/upload-artifact@v4
@@ -59,6 +62,15 @@ jobs:
           build/flasher_args.json
           build/flash_args
           build/esptool_version.txt
+
+    # the game cores' code, for the SD card: its own artifact (the Pages
+    # workflow publishes it next to the firmware; the programmer below only
+    # writes flash, so it stays out of firmware-binaries)
+    - name: Upload the core files
+      uses: actions/upload-artifact@v4
+      with:
+        name: core-files
+        path: build/cores/
 
     - name: Attach files to release
       uses: softprops/action-gh-release@v2

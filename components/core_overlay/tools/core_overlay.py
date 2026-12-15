@@ -2,9 +2,10 @@
 """The game cores' code overlay (see ../overlay.ld and ../include/core_overlay.h).
 
 Every core's code is linked at one instruction-bus address and the core a game
-needs is copied into PSRAM there when it launches, so the code of the cores
-that are not running is in flash only (the rest of the firmware is copied into
-PSRAM at boot, CONFIG_SPIRAM_FETCH_INSTRUCTIONS). Three steps:
+needs is read into PSRAM there from its file on the SD card when it launches,
+so the cores' code is not in the firmware image at all (the rest of the
+firmware is copied into PSRAM at boot, CONFIG_SPIRAM_FETCH_INSTRUCTIONS). Two
+steps:
 
   core_overlay.py rename <objcopy> <archive> <core> [--keep=REGEX ...]
       (POST_BUILD of a core's library, core_overlay_archive() in
@@ -21,19 +22,19 @@ PSRAM at boot, CONFIG_SPIRAM_FETCH_INSTRUCTIONS). Three steps:
         firmware-wide free() wrapper).
       Running it again does nothing (the renamed sections match nothing).
 
-  core_overlay.py size <objcopy> <out.h> <archive>...
-      writes CORE_OVL_STORE_SIZE: what the flash store (src/store.c, in
-      .flash.rodata) needs for every renamed archive's overlay code, an upper
-      bound of the linked size (the link drops unused functions).
-
-  core_overlay.py image <objcopy> <app.elf> <app.map> [--report]
-      (POST_BUILD of the app, before the .bin is made) copies each linked,
-      relocated member .core_ovl.<core> into the flash store behind a header
-      (magic, then per core in CORES order its offset in the store and its
-      size), marks the members NOBITS so elf2image leaves the instruction-bus
-      sections out of the image, and checks that nothing resident reaches
-      into the overlay, because only one core's code is there at a time (or
-      none):
+  core_overlay.py image <objcopy> <app.elf> <app.map> --cores=<dir> [--report]
+      (POST_BUILD of the app, before the .bin is made; it must be the last
+      step that changes the ELF) marks the members .core_ovl.<core> NOBITS,
+      so elf2image leaves the instruction-bus sections out of the image, and
+      writes each member's linked, relocated bytes to a core file,
+      <dir>/<core>.bin: a 512-byte header (magic BOXCORE, format, the app's
+      ELF SHA-256 -- the one elf2image puts in esp_app_desc_t, computed from
+      this final ELF -- the link address, the size and the code's CRC-32),
+      then the code. On the card the files go in /sdcard/cores/<the first 8
+      hex digits of that SHA-256>/ (only this link can run them);
+      <dir>/cores.json lists them for emulink and the web console, which
+      copy them there. Then it checks that nothing resident reaches into the
+      overlay, because only one core's code is there at a time (or none):
       - no boot-time constructor points into the overlay;
       - every resident word that is the address of an overlay function (on
         Xtensa every reference from resident code is one: a literal for
@@ -46,10 +47,11 @@ PSRAM at boot, CONFIG_SPIRAM_FETCH_INSTRUCTIONS). Three steps:
       the usual fix is a --keep regex for that function.
       Last, the members' part of the map goes to <app>.core_overlay.map: in the
       map they are output sections at one address with load addresses of their
-      own, which idf.py size (esp-idf-size) cannot parse, and the code they hold
-      is in the flash store, which the map counts (.flash.rodata).
+      own, which idf.py size (esp-idf-size) cannot parse.
 """
 import bisect
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -57,11 +59,15 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from array import array
 
-# the order of the store header's entries (src/core_overlay.c has the same)
+# the overlay's members (src/core_overlay.c has the same)
 CORES = ("nes", "gbc", "sms", "msx", "genesis", "doom", "darkforces", "pico8")
-MAGIC = 0x4C564F43  # "COVL"
+# the core files' header (src/core_overlay.c core_header_t)
+CORE_MAGIC = b"BOXCORE\0"
+CORE_FORMAT = 1
+CORE_HEADER_SIZE = 512
 CART_FILES = ("libmain.a(main.cpp.obj)",)
 LOADER_ARCHIVE = "libcore_overlay.a("
 
@@ -147,42 +153,38 @@ def rename(objcopy, archive, core, keeps):
           "COMDAT code sections stay resident")
 
 
-def overlay_size(objcopy, archive):
-    """the core and the bytes its renamed sections take (each at its alignment)"""
-    core, total = None, 0
-    for _, name, size, _, al in archive_sections(objcopy, archive):
-        m = re.match(r"^\.core_ovl(?:\.|_ctors_)([a-z0-9]+)", name)
-        if m and size:
-            core = m.group(1)
-            total = align(total, max(al, 1)) + size
-    return core, total
-
-
-def header_size():
-    return align(8 + 8 * len(CORES), 16)
-
-
-def size(objcopy, out, archives):
-    total = header_size()
-    parts = []
-    for a in archives:
-        core, n = overlay_size(objcopy, a)
-        if core:
-            total += align(n, 16)
-            parts.append(f"{core} {n // 1024} KB")
-    text = ("// generated by components/core_overlay/tools/core_overlay.py size: the flash store\n"
-            f"// for the cores' code overlay ({', '.join(parts)}, before the link drops unused code)\n"
-            f"#define CORE_OVL_STORE_SIZE {total}u\n")
-    if not os.path.exists(out) or open(out).read() != text:
-        open(out, "w").write(text)
-    print(f"core_overlay: the flash store takes {total // 1024} KB ({', '.join(parts)})")
+def write_cores(cores_dir, elf, code):
+    """the core files (and cores.json) for this final ELF; code: core -> (address, bytes)"""
+    elf_sha256 = hashlib.sha256(bytes(elf)).digest()
+    card_dir = f"cores/{elf_sha256[:4].hex()}"
+    os.makedirs(cores_dir, exist_ok=True)
+    for f in os.listdir(cores_dir):
+        if f.endswith(".bin") or f == "cores.json":
+            os.remove(os.path.join(cores_dir, f))
+    listing = []
+    for core in CORES:
+        address, data = code.get(core, (0, b""))
+        if not data:
+            continue  # (not in this build: no file, and the loader needs none)
+        crc = zlib.crc32(data) & 0xFFFFFFFF
+        header = struct.pack("<8sII32sIII16s", CORE_MAGIC, CORE_FORMAT, CORE_HEADER_SIZE, elf_sha256, address,
+                             len(data), crc, core.encode())
+        with open(os.path.join(cores_dir, f"{core}.bin"), "wb") as f:
+            f.write(header.ljust(CORE_HEADER_SIZE, b"\0") + data)
+        listing.append({"core": core, "file": f"{core}.bin", "address": f"{address:#x}", "size": len(data),
+                        "crc32": f"{crc:08x}"})
+    with open(os.path.join(cores_dir, "cores.json"), "w") as f:
+        json.dump({"elf_sha256": elf_sha256.hex(), "card_dir": card_dir, "files": listing}, f, indent=2)
+    total = sum(e["size"] for e in listing)
+    print(f"core_overlay: {total // 1024} KB of core code in {len(listing)} core files ({cores_dir} -> "
+          f"/sdcard/{card_dir}): " + ", ".join(f"{e['core']} {e['size'] // 1024} KB" for e in listing))
 
 
 SHT_PROGBITS, SHT_NOBITS = 1, 8
 SHF_WRITE, SHF_ALLOC, SHF_EXECINSTR = 0x1, 0x2, 0x4
 
 
-def image(objcopy, elf_path, map_path, report):
+def image(objcopy, elf_path, map_path, cores_dir, report):
     elf = bytearray(open(elf_path, "rb").read())
     (shoff,) = struct.unpack_from("<I", elf, 0x20)
     shentsize, shnum, shstrndx = struct.unpack_from("<HHH", elf, 0x2E)
@@ -211,37 +213,20 @@ def image(objcopy, elf_path, map_path, report):
 
     ovl_start, ovl_end = sym("_core_ovl_start")[0], sym("_core_ovl_end")[0]
     in_ovl = lambda a: ovl_start <= a < ovl_end
-    store_addr, store_size, store_shndx, _ = sym("core_ovl_store")
-    store_sec = secs[store_shndx]
-    store_off = store_sec[4] + store_addr - store_sec[3]
 
-    # 1. the store: header, then each member at 16-byte alignment
+    # 1. the core files: each member's linked bytes (still in the file at the
+    # section's offset once it is NOBITS: run again, it writes the same files)
     member_index = {f".core_ovl.{c}": i for i, c in enumerate(CORES)}
-    (magic,) = struct.unpack_from("<I", elf, store_off)
     members = [(i, names[i]) for i in range(len(secs)) if names[i] in member_index]
-    if magic != MAGIC:
-        entries = [(0, 0)] * len(CORES)
-        at = header_size()
-        for i, name in members:
-            s = secs[i]
-            if s[1] != SHT_PROGBITS:
-                sys.exit(f"core_overlay: {name} is NOBITS but the store is empty (relink)")
-            if at + s[5] > store_size:
-                sys.exit(f"core_overlay: the overlay code ({at + s[5]} B so far) does not fit the {store_size} B "
-                         "flash store (src/store.c; the size step under-counted)")
-            elf[store_off + at: store_off + at + s[5]] = elf[s[4]: s[4] + s[5]]
-            entries[member_index[name]] = (at, s[5])
-            at = align(at + s[5], 16)
-        hdr = struct.pack("<II", MAGIC, len(CORES)) + b"".join(struct.pack("<II", *e) for e in entries)
-        elf[store_off: store_off + len(hdr)] = hdr
-        for i, _ in members:
-            struct.pack_into("<I", elf, shoff + i * shentsize + 4, SHT_NOBITS)
-            secs[i][1] = SHT_NOBITS
-        open(elf_path, "wb").write(elf)
-        sizes = ", ".join(f"{n[len('.core_ovl.'):]} {secs[i][5] // 1024} KB" for i, n in members)
-        print(f"core_overlay: {sum(secs[i][5] for i, _ in members) // 1024} KB of core code stored in flash "
-              f"({at // 1024} of the store's {store_size // 1024} KB; {sizes}); overlay at {ovl_start:#x}, "
-              f"largest {(ovl_end - ovl_start) // 1024} KB")
+    code = {}
+    for i, name in members:
+        s = secs[i]
+        code[name[len(".core_ovl."):]] = (s[3], bytes(elf[s[4]: s[4] + s[5]]))
+        struct.pack_into("<I", elf, shoff + i * shentsize + 4, SHT_NOBITS)
+        s[1] = SHT_NOBITS
+    open(elf_path, "wb").write(elf)
+    write_cores(cores_dir, elf, code)
+    print(f"core_overlay: overlay at {ovl_start:#x}, largest {(ovl_end - ovl_start) // 1024} KB")
 
     member_of_shndx = {i: n[len(".core_ovl."):] for i, n in members}
     member_size = {n[len(".core_ovl."):]: secs[i][5] for i, n in members}
@@ -336,8 +321,6 @@ def image(objcopy, elf_path, map_path, report):
         executable = bool(s[2] & SHF_EXECINSTR)
         data = bytes(elf[s[4]: s[4] + s[5]])
         lo, hi = s[3], s[3] + s[5]
-        if lo <= store_addr < hi:  # (the store holds the overlay code itself)
-            data = data[: store_addr - lo] + bytes(store_size) + data[store_addr - lo + store_size:]
         skew = (-lo) & 3
         words = array("I")
         words.frombytes(data[skew: skew + ((len(data) - skew) & ~3)])
@@ -421,10 +404,11 @@ def main(argv):
         if core not in CORES:
             sys.exit(f"core_overlay: unknown core {core} (CORES: {', '.join(CORES)})")
         rename(objcopy, archive, core, [a.split("=", 1)[1] for a in args[3:] if a.startswith("--keep=")])
-    elif cmd == "size":
-        size(args[0], args[1], args[2:])
     elif cmd == "image":
-        image(args[0], args[1], args[2], "--report" in args[3:])
+        cores_dir = next((a.split("=", 1)[1] for a in args[3:] if a.startswith("--cores=")), None)
+        if not cores_dir:
+            sys.exit("core_overlay: image needs --cores=<dir> (where the core files go)")
+        image(args[0], args[1], args[2], cores_dir, "--report" in args[3:])
         split_map(args[2])
     else:
         sys.exit(__doc__)

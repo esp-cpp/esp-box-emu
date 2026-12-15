@@ -112,13 +112,17 @@ project(esp-box-emu)
 set(CMAKE_CXX_STANDARD 20)
 
 # The game cores' code overlay (components/core_overlay): after linking, the
-# cores' relocated code goes into its flash store (before the .bin is made from
-# the ELF), and nothing resident may reach into the overlay
+# cores' relocated code goes out of the image into core files (build/cores, for
+# /sdcard/cores/<ELF SHA-256 prefix>/; emulink ota and the web console copy
+# them there), and nothing resident may reach into the overlay. It must be the
+# last step that changes the ELF: the files carry the app's ELF SHA-256, which
+# elf2image computes from the ELF after it.
 idf_build_get_property(python PYTHON)
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf POST_BUILD
   COMMAND ${python} ${CMAKE_CURRENT_LIST_DIR}/components/core_overlay/tools/core_overlay.py image ${CMAKE_OBJCOPY}
           $<TARGET_FILE:${CMAKE_PROJECT_NAME}.elf> ${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}.map
-  COMMENT "Storing the game cores' code overlay in flash"
+          --cores=${CMAKE_BINARY_DIR}/cores
+  COMMENT "Writing the game cores' code overlay to its core files"
   VERBATIM)
 
 # The updater app (updater/) belongs in ota_1 (see partitions.csv): build it

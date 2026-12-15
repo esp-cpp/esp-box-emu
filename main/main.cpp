@@ -63,6 +63,8 @@ extern "C" void app_main(void) {
     logger.warn("Failed to initialize SD card!");
     logger.warn("This may happen if the SD card is not inserted.");
   }
+  // the game cores' code is on the card (components/core_overlay)
+  core_overlay_report();
   // the composite USB device on the USB-C port: the console moves to its CDC
   // port, the link services get its vendor interface, the uSD card its drive
   // function (the card stays ours until handed over)
@@ -136,6 +138,19 @@ extern "C" void app_main(void) {
   RemoteControl control(gui, main_queue);
   DevLink devlink({.device_name = "ESP-Box-Emu", .firmware = esp_app_get_description()->version});
   devlink.register_module(control);
+  {
+    // where this firmware's core files go and which it needs, for the link's
+    // hosts to check the card and copy them there
+    char dir[48];
+    std::vector<std::pair<std::string, uint32_t>> files;
+    const int n = core_overlay_core_files(dir, sizeof dir);
+    const char *core;
+    unsigned size;
+    for (int i = 0; i < n && core_overlay_core_file(i, &core, &size); i++) {
+      files.emplace_back(std::string(core) + ".bin", size);
+    }
+    control.set_core_files(dir, files);
+  }
   // up and running: an update that got this far is good (else the bootloader
   // rolls back to the previous firmware on the next reset)
   DevLink::mark_app_valid();
@@ -158,6 +173,9 @@ extern "C" void app_main(void) {
 
   // set the task priority (for main) to high
   vTaskPrioritySet(nullptr, 20);
+
+  // why the last game did not start, for the launcher
+  std::string launch_error;
 
   // main loop
   while (true) {
@@ -202,7 +220,8 @@ extern "C" void app_main(void) {
 
       // Cart handles platform specific code, state management, etc.
       {
-        std::unique_ptr<Cart> cart(make_cart(selected_rom, display));
+        std::string error;
+        std::unique_ptr<Cart> cart(make_cart(selected_rom, display, error));
         if (cart) {
           control.set_cart(cart.get());
           // start from the save state this game was last saved to / loaded from
@@ -217,7 +236,11 @@ extern "C" void app_main(void) {
             main_queue.poll();
           control.set_cart(nullptr);
         } else {
-          logger.error("Failed to create cart!");
+          // shown once the launcher is back, and reported to the USB link
+          // (emulink launch fails with it instead of waiting for the game)
+          launch_error = fmt::format("{} did not start. {}", selected_rom.name, error);
+          logger.error("Failed to create cart! {}", launch_error);
+          control.set_launch_error(launch_error);
         }
       }
       // the core's code out of PSRAM (components/core_overlay), with its cart gone
@@ -270,6 +293,10 @@ extern "C" void app_main(void) {
     logger.debug("Task table:\n{}", espp::TaskMonitor::get_latest_info_table());
 
     gui.resume();
+    if (!launch_error.empty()) {
+      gui.show_notice(launch_error);
+      launch_error.clear();
+    }
     display->force_refresh();
   }
 }

@@ -58,6 +58,9 @@ public:
   void pause();
   /// Reload the rom list if the metadata changed, and start driving LVGL again
   void resume();
+  /// A message over the launcher (why a game did not start), until a key, a
+  /// tap or a few seconds take it away.
+  void show_notice(const std::string &text);
 
   int get_haptic_waveform() const { return haptic_waveform_; }
   /// 1..123 (wraps); saved in AppSettings
