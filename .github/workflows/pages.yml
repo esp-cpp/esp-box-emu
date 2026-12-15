@@ -5,7 +5,10 @@ name: Web console (GitHub Pages)
 #
 # Next to it, firmware/latest/ holds the latest main build's flash images and
 # a manifest.json for the console's Full flash:
-#   {version, project, chip, commit, built, files: [{offset, path, role}]}
+#   {version, project, chip, commit, built, files: [{offset, path, role}], cores}
+# cores (when the build has them): the game core files the app loads from the
+# SD card, published in firmware/latest/cores/ for the console to copy there:
+#   {card_dir, elf_sha256, files: [{path, size}]}
 # The offsets come from the build's flasher_args.json; the version, project
 # and build time from the app image's own description (what the firmware
 # reports). A page cannot fetch a CI artifact itself (that takes a token), so
@@ -76,6 +79,9 @@ jobs:
             rm -rf site/firmware
             exit 0
           fi
+          # (the game cores' files, for the SD card: an artifact of their own)
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name core-files --dir artifact/cores \
+            || echo "The build has no core files"
           sha=$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
           # manifest.json: every image flasher_args.json lists (the artifact
           # keeps the build's folders: bootloader/, partition_table/,
@@ -103,6 +109,19 @@ jobs:
           if struct.unpack_from("<I", desc, 0)[0] != 0xABCD5432:
               sys.exit(app["path"] + " has no app description")
           text = lambda o, n: desc[o:o + n].split(b"\0")[0].decode()
+          # the game cores' files the app loads from the SD card (the
+          # core-files artifact: core_overlay.py image), for the console to copy
+          cores = None
+          cores_json = os.path.join(art, "cores", "cores.json")
+          if os.path.isfile(cores_json):
+              c = json.load(open(cores_json))
+              if desc[0x90:0x90 + 32].hex() != c["elf_sha256"]:
+                  sys.exit("cores/ is not the app's build")
+              shutil.copytree(os.path.join(art, "cores"), os.path.join(fw, "cores"), dirs_exist_ok=True)
+              cores = {"card_dir": c["card_dir"], "elf_sha256": c["elf_sha256"],
+                       "files": [{"path": "cores/" + f["file"],
+                                  "size": os.path.getsize(os.path.join(fw, "cores", f["file"]))}
+                                 for f in c["files"]]}
           manifest = {
               "version": text(16, 32),
               "project": text(48, 32),
@@ -111,6 +130,8 @@ jobs:
               "built": text(96, 16) + " " + text(80, 16) + " UTC",
               "files": files,
           }
+          if cores:
+              manifest["cores"] = cores
           json.dump(manifest, open(os.path.join(fw, "manifest.json"), "w"), indent=2)
           print(json.dumps(manifest, indent=2))
           EOF

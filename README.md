@@ -240,7 +240,12 @@ build. A box without this firmware yet goes into download mode when you hold its
 BOOT button while resetting it.
 
 Then [set up a micro-SD card](#roms-and-sd-card-setup) with your ROMs and you're
-ready to play.
+ready to play. The emulators' code lives on the card too, in files made for
+the firmware you flashed ([core files](#core-files-on-the-sd-card)). The web
+console's Full flash copies them itself. After the programmer, connect the
+web console once and use its System tab's **Core files**: choose the `cores`
+folder from the release's `firmware-binaries.zip`. Or copy that folder by
+hand.
 
 ## Web Console
 
@@ -280,7 +285,10 @@ What you can do from each tab:
 - 🔧 **System**: chip, flash, PSRAM, heap, ESP-IDF version, OTA state and the
   services on the link; restart the emulator (or into download mode for
   `idf.py flash`), and **Update firmware**, which restarts into the updater and
-  opens the espp OTA console to send a new `build/esp-box-emu.bin`.
+  opens the espp OTA console to send a new `build/esp-box-emu.bin`. **Core
+  files** checks that the running firmware's game core files are on the SD
+  card and copies them, from the published build or a build's `cores` folder
+  (the Dashboard says when some are missing).
 - 🧰 **Full flash**: writes a whole build through the ROM download mode
   (esptool-js): bootloader, partition table, OTA data, the emulator and its
   updater. The images are the latest main build, which the Pages workflow
@@ -289,7 +297,8 @@ What you can do from each tab:
   - A box that no longer starts can be flashed too, without a connection.
   - On Android the port is opened over WebUSB, since Android's Web Serial
     does not list it.
-  - The SD card and NVS are left alone.
+  - NVS is left alone, and so is the SD card, except that the published
+    build's game core files are copied to it once the box is back.
 - 📜 **Console**: the device's log over Web Serial (pick the console's port),
   with a line filter, auto-follow, and save to a file.
 
@@ -360,6 +369,8 @@ Then build, flash, and open the serial monitor with [ESP-IDF](https://docs.espre
 ```sh
 idf.py -C updater build   # once: the updater app, which goes in ota_1
 idf.py -p PORT flash monitor
+# the build's game core files, to the SD card (over the USB-C port's link)
+(cd components/emulink/tools/emulink && python -m emulink cores ../../../../build)
 ```
 
 The updater (`updater/`) is what over-USB updates (`tools/emulink`) reboot
@@ -371,6 +382,32 @@ files.
 
 Replace `PORT` with your board's serial port. To exit the monitor, type
 `Ctrl-]`.
+
+### Core files on the SD card
+
+Only one game runs at a time, so every emulator core's code is linked at the
+same address, and the one a game needs is loaded into PSRAM when the game
+starts ([components/core_overlay](components/core_overlay)). That code comes
+from the SD card, not the firmware image.
+
+- **The files:** after linking, `core_overlay.py image` writes each core's
+  code to `build/cores/<core>.bin`, with a `cores.json` that lists them. The
+  code calls into the rest of the firmware at that link's addresses, so a
+  file only works with the firmware it was built with. Each file's header has
+  the firmware's ELF SHA-256 and a CRC-32 of the code.
+- **On the card:** `/sdcard/cores/<the first 8 hex digits of the ELF
+  SHA-256>/`. A file that is missing, damaged or from another build is
+  refused: the launcher says why, and `emulink launch` fails with the same
+  message.
+- **Getting them there:**
+  - `emulink ota build/esp-box-emu.bin` copies the files before an update and
+    deletes other builds' folders after it.
+  - `emulink cores <build folder>` does the same for the firmware already
+    running (after `idf.py flash`).
+  - The web console's System tab, and its Full flash of the published build,
+    do it from the browser.
+  - By hand: copy `build/cores/*.bin` to the folder that `emulink status`
+    names as `cores.dir`.
 
 ### Measuring performance and memory
 
@@ -385,13 +422,15 @@ captured play session doubles as a profile:
   block above a threshold (labelled with the task whose stack it is), each
   registered heap region's used/free/largest, and every task's stack high-water
   mark (`stack_free_min`, repeated at quit after a full play session).
-- `core_overlay: CORE: N KB of code loaded in N ms (N KB of PSRAM, N constructors)`
+- `core_overlay: CORE: N KB of code loaded in N ms: read in N ms, CRC N ms (N KB of PSRAM, N constructors)`
   / `core_overlay: CORE: unloaded` — the game cores' code overlay
   (`components/core_overlay`): every core's code is linked at one address and
   only the running core's is in PSRAM (the rest of the firmware's code is
-  copied into PSRAM at boot), so the other cores' ~1.5 MB of code stays in
-  flash. The build prints the store and each core's code size
-  (`core_overlay: N KB of core code stored in flash ...`) and fails if
+  copied into PSRAM at boot), read from its file on the SD card when the game
+  starts ([core files](#core-files-on-the-sd-card)). At boot
+  `core_overlay: N of N core files ready in /sdcard/cores/...` says whether
+  they are all there. The build prints each core's code size
+  (`core_overlay: N KB of core code in N core files ...`) and fails if
   resident code or data reaches into the overlay.
 - `[genesis mem] NAME: N bytes -> INTERNAL|PSRAM` — where each big emulator
   buffer landed (the Genesis gets noticeably slower when its hot buffers fall
@@ -427,7 +466,9 @@ the perf-line averages side by side with deltas.
 
 Format a micro-SD card as **FAT** and add your ROMs (`.nes`, `.gb`, `.gbc`, …),
 boxart images (`.jpg`), and a `metadata.csv` file (see the example
-[metadata.csv](./metadata.csv)).
+[metadata.csv](./metadata.csv)). The firmware's game core files go in
+`cores/<build id>/` ([core files](#core-files-on-the-sd-card)): updates
+and the web console put them there.
 
 ### Boxart images
 

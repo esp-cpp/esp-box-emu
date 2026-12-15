@@ -98,6 +98,11 @@ void Gui::resume() {
   paused_ = false;
 }
 
+void Gui::show_notice(const std::string &text) {
+  std::lock_guard<std::recursive_mutex> lk(mutex_);
+  launcher_->show_notice(text);
+}
+
 void Gui::update() {
   if (paused_) return;
   std::lock_guard<std::recursive_mutex> lk(mutex_);

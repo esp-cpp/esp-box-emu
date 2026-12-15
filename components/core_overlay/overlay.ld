@@ -1,9 +1,9 @@
 /* The game cores' code overlay (include/core_overlay.h): only one game runs at
  * a time, so every core's code is linked at the same instruction-bus address
- * and the one a game needs is copied into PSRAM there when it launches
- * (src/core_overlay.c). The rest of the firmware's code is copied into PSRAM
- * at boot as before (CONFIG_SPIRAM_FETCH_INSTRUCTIONS); the cores that are not
- * running are in flash only.
+ * and the one a game needs is read into PSRAM there from its file on the SD
+ * card when it launches (src/core_overlay.c). The rest of the firmware's code
+ * is copied into PSRAM at boot as before (CONFIG_SPIRAM_FETCH_INSTRUCTIONS);
+ * the cores' code is not in the firmware image.
  *
  * tools/core_overlay.py rename (POST_BUILD of each core's library) renames a
  * core archive's code to .core_ovl.<core>.* and its constructor tables to
@@ -11,11 +11,12 @@
  * the core's first load), then its code; literals stay in front of the code
  * that loads them (each object's .literal.* precede its .text.*).
  *
- * Linked bytes: the bootloader only loads an image's flash and internal RAM
- * segments, so after linking tools/core_overlay.py image copies each member's
- * relocated bytes into the flash store (src/store.c, in .flash.rodata), marks
- * the member NOBITS, and checks that nothing resident reaches into the
- * overlay. NOCROSSREFS: a link error if one core's code references another's.
+ * Linked bytes: after linking, tools/core_overlay.py image writes each
+ * member's relocated bytes to a core file (build/cores/<core>.bin, which goes
+ * to /sdcard/cores/<the app's ELF SHA-256 prefix>/ on the card: it only fits
+ * this one link), marks the member NOBITS (out of the image), and checks that
+ * nothing resident reaches into the overlay. NOCROSSREFS: a link error if one
+ * core's code references another's.
  *
  * 0x43800000 (MMU linear page 384) is far above everything IDF maps at boot
  * (flash .text and .rodata, then all of the PSRAM) and anything mapped later

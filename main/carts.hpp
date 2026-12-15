@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 
 #include "core_overlay.h"
 #include "display.hpp"
@@ -41,10 +42,19 @@ inline const char *overlay_core(Emulator platform) {
   }
 }
 
-std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Display<lv_color16_t>> display) {
+/// The cart that plays `info`'s game, or nullptr with `error` set to why it
+/// cannot start (a sentence or two for the player).
+std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Display<lv_color16_t>> display,
+                                std::string &error) {
   // the core's code first (only one core's code is in PSRAM at a time; the
   // caller unloads it when the cart is gone)
-  if (const char *core = overlay_core(info.platform); !core || !core_overlay_load(core)) {
+  const char *core = overlay_core(info.platform);
+  if (!core) {
+    error = "This firmware has no emulator for it.";
+    return nullptr;
+  }
+  if (!core_overlay_load(core)) {
+    error = core_overlay_error();
     return nullptr;
   }
   switch (info.platform) {
@@ -105,6 +115,7 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
         .verbosity = espp::Logger::Verbosity::WARN
       });
   default:
+    error = "This firmware has no emulator for it.";
     return nullptr;
   }
 }
