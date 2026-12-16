@@ -17,6 +17,10 @@ add_compile_definitions(ARDUINO_ARCH_ESP32)
 ### SDK cores below, components/emu-sdk, main/sdk_cart.hpp) ###
 set(NES_SDK_CORE ON)
 
+### Genesis / Mega Drive (gwenesis): likewise genesis.core, from
+### components/genesis/gwenesis/sdk ###
+set(GENESIS_SDK_CORE ON)
+
 ### GBC ###
 set(GBC_COMPONENTS "gbc")
 
@@ -25,9 +29,6 @@ set(SMS_COMPONENTS "sms")
 
 ### MSX ###
 set(MSX_COMPONENTS "msx")
-
-### GENESIS ###
-set(GENESIS_COMPONENTS "genesis")
 
 ### DOOM ###
 set(DOOM_COMPONENTS "doom")
@@ -67,8 +68,7 @@ if(MSX_COMPONENTS)
   add_compile_definitions(ENABLE_MSX)
 endif()
 
-# if GENESIS_COMPONENTS is set, add compile definitions for the GENESIS
-if(GENESIS_COMPONENTS)
+if(GENESIS_SDK_CORE)
   add_compile_definitions(ENABLE_GENESIS)
 endif()
 
@@ -93,7 +93,6 @@ set(EMULATOR_COMPONENTS
   ${SMS_COMPONENTS}
   ${SNES_COMPONENTS}
   ${MSX_COMPONENTS}
-  ${GENESIS_COMPONENTS}
   ${DOOM_COMPONENTS}
   ${DARKFORCES_COMPONENTS}
   ${PICO8_COMPONENTS}
@@ -111,16 +110,23 @@ project(esp-box-emu)
 
 set(CMAKE_CXX_STANDARD 20)
 
-# The emulator-SDK cores this firmware ships (NES_SDK_CORE above), built with
+# The emulator-SDK cores this firmware ships (NES_SDK_CORE, GENESIS_SDK_CORE above), built with
 # it (components/emu-sdk/cmake/emu_host.cmake). Their files go to the card
 # with the code overlay's core files (core_overlay.py --sdk-core); the link
 # learns their sizes (main/carts.hpp) and CRCs (so the ELF, which names the
 # core folder, changes whenever a core does: the hosts skip files already
 # there at their size)
 set(sdk_core_args)
+set(sdk_cores)
 if(NES_SDK_CORE)
+  list(APPEND sdk_cores nes ${CMAKE_CURRENT_LIST_DIR}/components/nes/nofrendo/sdk)
+endif()
+if(GENESIS_SDK_CORE)
+  list(APPEND sdk_cores genesis ${CMAKE_CURRENT_LIST_DIR}/components/genesis/gwenesis/sdk)
+endif()
+if(sdk_cores)
   include(${CMAKE_CURRENT_LIST_DIR}/components/emu-sdk/cmake/emu_host.cmake)
-  emu_sdk_ship_cores(OUTPUT sdk_core_files CORES nes ${CMAKE_CURRENT_LIST_DIR}/components/nes/nofrendo/sdk)
+  emu_sdk_ship_cores(OUTPUT sdk_core_files CORES ${sdk_cores})
   list(TRANSFORM sdk_core_files PREPEND "--sdk-core=" OUTPUT_VARIABLE sdk_core_args)
 endif()
 

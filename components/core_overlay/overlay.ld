@@ -55,14 +55,6 @@ SECTIONS
       *(.core_ovl.msx.*)
       . = ALIGN(16);
     }
-    .core_ovl.genesis
-    {
-      _core_ovl_ctors_genesis_start = ABSOLUTE(.);
-      KEEP(*(SORT(.core_ovl_ctors_genesis.*))) KEEP(*(.core_ovl_ctors_genesis))
-      _core_ovl_ctors_genesis_end = ABSOLUTE(.);
-      *(.core_ovl.genesis.*)
-      . = ALIGN(16);
-    }
     .core_ovl.doom
     {
       _core_ovl_ctors_doom_start = ABSOLUTE(.);
@@ -95,7 +87,6 @@ SECTIONS
 _core_ovl_gbc_size = SIZEOF(.core_ovl.gbc);
 _core_ovl_sms_size = SIZEOF(.core_ovl.sms);
 _core_ovl_msx_size = SIZEOF(.core_ovl.msx);
-_core_ovl_genesis_size = SIZEOF(.core_ovl.genesis);
 _core_ovl_doom_size = SIZEOF(.core_ovl.doom);
 _core_ovl_darkforces_size = SIZEOF(.core_ovl.darkforces);
 _core_ovl_pico8_size = SIZEOF(.core_ovl.pico8);

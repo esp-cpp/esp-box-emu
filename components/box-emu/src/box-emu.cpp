@@ -568,8 +568,10 @@ void BoxEmu::clear_screen() {
 }
 
 void BoxEmu::display_size(size_t width, size_t height) {
-  display_width_ = width;
-  display_height_ = height;
+  // (never larger than the panel: the offsets that center the picture are
+  // (panel - size) / 2, which would wrap around)
+  display_width_ = std::min<size_t>(width, Bsp::lcd_width());
+  display_height_ = std::min<size_t>(height, Bsp::lcd_height());
 }
 
 void BoxEmu::native_size(size_t width, size_t height, int pitch) {
