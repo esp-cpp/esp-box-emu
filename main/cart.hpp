@@ -81,6 +81,7 @@ public:
 
   virtual ~Cart() {
     logger_.info("Base dtor");
+    BoxEmu::get().unlocked(false); // (the next game starts locked)
   }
 
   /// Where the save states are (the launcher counts them)
