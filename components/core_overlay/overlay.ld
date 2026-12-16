@@ -31,22 +31,6 @@ SECTIONS
 {
   OVERLAY : NOCROSSREFS
   {
-    .core_ovl.gbc
-    {
-      _core_ovl_ctors_gbc_start = ABSOLUTE(.);
-      KEEP(*(SORT(.core_ovl_ctors_gbc.*))) KEEP(*(.core_ovl_ctors_gbc))
-      _core_ovl_ctors_gbc_end = ABSOLUTE(.);
-      *(.core_ovl.gbc.*)
-      . = ALIGN(16);
-    }
-    .core_ovl.sms
-    {
-      _core_ovl_ctors_sms_start = ABSOLUTE(.);
-      KEEP(*(SORT(.core_ovl_ctors_sms.*))) KEEP(*(.core_ovl_ctors_sms))
-      _core_ovl_ctors_sms_end = ABSOLUTE(.);
-      *(.core_ovl.sms.*)
-      . = ALIGN(16);
-    }
     .core_ovl.msx
     {
       _core_ovl_ctors_msx_start = ABSOLUTE(.);
@@ -80,12 +64,10 @@ SECTIONS
       . = ALIGN(16);
     }
   } > core_ovl_seg
-  _core_ovl_start = ADDR(.core_ovl.gbc);
+  _core_ovl_start = ADDR(.core_ovl.msx);
   /* after an OVERLAY, . is its start plus its largest member */
   _core_ovl_end = ALIGN(., 16);
 }
-_core_ovl_gbc_size = SIZEOF(.core_ovl.gbc);
-_core_ovl_sms_size = SIZEOF(.core_ovl.sms);
 _core_ovl_msx_size = SIZEOF(.core_ovl.msx);
 _core_ovl_doom_size = SIZEOF(.core_ovl.doom);
 _core_ovl_darkforces_size = SIZEOF(.core_ovl.darkforces);

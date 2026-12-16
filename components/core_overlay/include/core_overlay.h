@@ -19,7 +19,7 @@ extern "C" {
 /// code runs (before its cart is made) and only while no other core's code
 /// runs; a core that is loaded already stays (any other is unloaded first).
 ///
-/// `core` is the overlay member's name: gbc, sms, msx, doom,
+/// `core` is the overlay member's name: msx, doom,
 /// darkforces or pico8. Returns false for any other name, for a core file
 /// that is missing, damaged or another build's, or when the PSRAM for the
 /// code cannot be had; core_overlay_error() says why.

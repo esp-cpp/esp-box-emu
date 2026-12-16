@@ -14,23 +14,15 @@
 
 #include "darkforces_cart.hpp"
 #include "doom_cart.hpp"
-#include "gbc_cart.hpp"
 #include "msx_cart.hpp"
 #include "pico8_cart.hpp"
 #include "sdk_cart.hpp"
 #include "sdk_settings.hpp"
 #include "settings.hpp"
-#include "sms_cart.hpp"
 
 // The code overlay member (components/core_overlay) of a platform's core.
 inline const char *overlay_core(Emulator platform) {
   switch (platform) {
-  case Emulator::GAMEBOY:
-  case Emulator::GAMEBOY_COLOR:
-    return "gbc";
-  case Emulator::SEGA_MASTER_SYSTEM:
-  case Emulator::SEGA_GAME_GEAR:
-    return "sms";
   case Emulator::MSX:
     return "msx";
   case Emulator::DOOM:
@@ -48,6 +40,10 @@ inline const char *overlay_core(Emulator platform) {
 // symbols from the link: emu-sdk's emu_sdk_ship_cores)
 extern "C" const char emu_sdk_core_size_nes[];
 extern "C" const char emu_sdk_core_size_genesis[];
+extern "C" const char emu_sdk_core_size_gb[];
+extern "C" const char emu_sdk_core_size_gbc[];
+extern "C" const char emu_sdk_core_size_sms[];
+extern "C" const char emu_sdk_core_size_gg[];
 
 /// The emulator-SDK core files this firmware ships: {core, file size}. They
 /// go in the shared folder of core files (shared_core_folder()), where the
@@ -59,6 +55,14 @@ inline std::vector<std::pair<std::string, uint32_t>> sdk_core_files() {
 #endif
 #if defined(ENABLE_GENESIS)
       {"genesis", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_genesis))},
+#endif
+#if defined(ENABLE_GBC)
+      {"gb", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_gb))},
+      {"gbc", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_gbc))},
+#endif
+#if defined(ENABLE_SMS)
+      {"sms", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_sms))},
+      {"gg", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_gg))},
 #endif
   };
 }
@@ -144,6 +148,18 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
         .verbosity = espp::Logger::Verbosity::WARN
       }, error);
   }
+  // (one emulator each, a core file per console: gb / gbc, sms / gg)
+  if (const char *core = info.platform == Emulator::GAMEBOY              ? "gb"
+                         : info.platform == Emulator::GAMEBOY_COLOR      ? "gbc"
+                         : info.platform == Emulator::SEGA_MASTER_SYSTEM ? "sms"
+                         : info.platform == Emulator::SEGA_GAME_GEAR     ? "gg"
+                                                                         : nullptr) {
+    return make_sdk_cart(core, Cart::Config{
+        .info = info,
+        .display = display,
+        .verbosity = espp::Logger::Verbosity::WARN
+      }, error);
+  }
   // the core's code first (only one core's code is in PSRAM at a time; the
   // caller unloads it when the cart is gone)
   const char *core = overlay_core(info.platform);
@@ -156,21 +172,6 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
     return nullptr;
   }
   switch (info.platform) {
-  case Emulator::GAMEBOY:
-  case Emulator::GAMEBOY_COLOR:
-    return std::make_unique<GbcCart>(Cart::Config{
-        .info = info,
-        .display = display,
-        .verbosity = espp::Logger::Verbosity::WARN
-      });
-    break;
-  case Emulator::SEGA_MASTER_SYSTEM:
-  case Emulator::SEGA_GAME_GEAR:
-    return std::make_unique<SmsCart>(Cart::Config{
-        .info = info,
-        .display = display,
-        .verbosity = espp::Logger::Verbosity::WARN
-      });
   case Emulator::MSX:
     return std::make_unique<MsxCart>(Cart::Config{
         .info = info,
