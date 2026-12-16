@@ -49,9 +49,9 @@ inline const char *overlay_core(Emulator platform) {
 extern "C" const char emu_sdk_core_size_nes[];
 extern "C" const char emu_sdk_core_size_genesis[];
 
-/// The emulator-SDK core files this firmware ships: {core, file size}. The
-/// build puts them in its folder of core files, with the code overlay's
-/// (core_overlay.py --sdk-core), which the link's hosts fill.
+/// The emulator-SDK core files this firmware ships: {core, file size}. They
+/// go in the shared folder of core files (shared_core_folder()), where the
+/// link's hosts copy a build's where the card's differs.
 inline std::vector<std::pair<std::string, uint32_t>> sdk_core_files() {
   return {
 #if defined(ENABLE_NES)
@@ -89,11 +89,17 @@ inline void carry_over_settings(const emu::sdk::CoreInfo &info) {
   }
 }
 
-/// The cart of the emulator-SDK core file <core>.core in this firmware's core
+/// The shared folder of core files on the card: /sdcard/cores, the parent of
+/// the builds' own folders. Emulator-SDK core files (<core>.core) run on any
+/// firmware with the SDK, so they stay there across updates; the hosts only
+/// delete the other builds' folders.
+inline std::string shared_core_folder() { return std::string(BoxEmu::mount_point) + "/cores"; }
+
+/// The cart of the emulator-SDK core file <core>.core in the shared core
 /// folder (sdk_cart.hpp), or nullptr with `error` set
 inline std::unique_ptr<Cart> make_sdk_cart(const char *core, const Cart::Config &config, std::string &error) {
   char path[64], why[200];
-  snprintf(path, sizeof path, "%s/%s.core", core_folder().c_str(), core);
+  snprintf(path, sizeof path, "%s/%s.core", shared_core_folder().c_str(), core);
   if (struct stat st; stat(path, &st) != 0) {
     // (as the code overlay's files: the hosts copy the build's)
     snprintf(why, sizeof why,

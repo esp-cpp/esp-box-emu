@@ -413,9 +413,12 @@ from the SD card, not the firmware image.
   a core's hot code and data go to internal RAM while there is room. It
   gives the memory back when the game ends. A core's own settings appear in
   the pause menu, and their values are kept in `core_settings/<core>.txt` on
-  the card. The build makes the files and ships them with its other core
-  files (`build/cores`, the same folder on the card), so the copying below
-  handles them too.
+  the card. On the card they are shared: `/sdcard/cores/<core>.core`,
+  beside the builds' folders, kept across updates. The build makes them and
+  lists them in `cores.json` as `shared_files`; the copying below copies one
+  only where the card's file differs, so an update whose cores did not
+  change copies none of them, and `emulink cores <core>.core` installs a core
+  file by itself.
 - **On the card:** `/sdcard/cores/<the first 8 hex digits of the ELF
   SHA-256>/`. A file that is missing, damaged or from another build is
   refused: the launcher says why, and `emulink launch` fails with the same
@@ -427,8 +430,9 @@ from the SD card, not the firmware image.
     running (after `idf.py flash`).
   - The web console's System tab, and its Full flash of the published build,
     do it from the browser.
-  - By hand: copy `build/cores/*.bin` and `*.core` to the folder that
-    `emulink status` names as `cores.dir`.
+  - By hand: copy `build/cores/*.bin` to the folder that `emulink status`
+    names as `cores.dir`, and `build/cores/*.core` to `cores.shared_dir`
+    (`/sdcard/cores`).
 
 ### Measuring performance and memory
 
