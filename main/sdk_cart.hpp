@@ -1,0 +1,129 @@
+#pragma once
+
+#include <string>
+
+#include "cart.hpp"
+#include "emu/loader.hpp"
+#include "emu/sdk.hpp"
+
+/// A game whose core is an emulator-SDK core file (esp-cpp/emu-sdk):
+/// <core>.core, built apart from the firmware's link, in the firmware's core
+/// folder on the card (carts.hpp). make_sdk_cart() loads it
+/// (emu::sdk::loader::load) and hands its CoreInfo here; the cart starts the
+/// game, drives it through emu::sdk::Core and, when it ends, stops it and
+/// unloads the core.
+class SdkCart : public Cart {
+public:
+  SdkCart(const Cart::Config &config, const emu::sdk::CoreInfo &info)
+      : Cart(config)
+      , info_(info)
+      , core_(*info.core) {
+    handle_video_setting();
+    const std::string rom = get_rom_filename();
+    const emu::sdk::LaunchInfo game{
+        .size = sizeof(emu::sdk::LaunchInfo),
+        .rom_path = rom.c_str(),
+        .rom_data = romdata_,
+        .rom_size = static_cast<uint32_t>(rom_size_bytes_),
+    };
+    status_ = core_.start(game);
+    if (status_ != emu::sdk::Status::Ok) {
+      logger_.error("the {} core did not start the game ({})", info_.name, static_cast<int>(status_));
+    }
+  }
+
+  virtual ~SdkCart() override {
+    // the video task done with the core's last frame (its palette is the
+    // core's: stop() frees it, and the core's memory goes with it)
+    auto &box = BoxEmu::get();
+    box.wait_video_idle();
+    if (started()) {
+      core_.stop();
+    }
+    box.palette(nullptr);
+    emu::sdk::loader::unload();
+  }
+
+  bool started() const { return status_ == emu::sdk::Status::Ok; }
+
+  /// Why start() failed, for the launcher
+  std::string start_error() const {
+    switch (status_) {
+    case emu::sdk::Status::NoMemory:
+      return "Not enough memory to start the game.";
+    case emu::sdk::Status::NotFound:
+      return "A file the game needs is missing.";
+    case emu::sdk::Status::Unsupported:
+      return "The emulator cannot run this game.";
+    default:
+      return "The emulator could not start the game.";
+    }
+  }
+
+  virtual bool supports_resume() const override { return true; }
+
+  virtual void reset() override {
+    Cart::reset();
+    core_.reset();
+  }
+
+  virtual void load() override {
+    // (only a state the core took counts as loaded)
+    if (core_.load_state(get_save_path().c_str())) {
+      Cart::load();
+    }
+  }
+
+  virtual void save() override {
+    Cart::save();
+    core_.save_state(get_save_path(true).c_str());
+  }
+
+  virtual bool run() override {
+    core_.run();
+    return Cart::run();
+  }
+
+protected:
+  virtual void pre_menu() override {
+    Cart::pre_menu();
+    core_.paused(true);
+  }
+
+  virtual void post_menu() override {
+    Cart::post_menu();
+    core_.paused(false);
+  }
+
+  /// The picture's own size (what screenshots and the USB link's capture
+  /// store)
+  virtual std::pair<size_t, size_t> get_video_size() const override {
+    const emu::sdk::Frame f = core_.frame();
+    return {f.width, f.height};
+  }
+
+  virtual std::span<uint8_t> get_video_buffer() const override {
+    const emu::sdk::Frame f = core_.frame();
+    if (!f.pixels || f.stride != f.width) {
+      return {};
+    }
+    return {reinterpret_cast<uint8_t *>(const_cast<uint16_t *>(f.pixels)), size_t{f.width} * f.height * 2};
+  }
+
+  virtual void set_original_video_setting() override {
+    BoxEmu::get().display_size(info_.display_width, info_.display_height);
+  }
+
+  virtual void set_fit_video_setting() override {
+    const float scale = static_cast<float>(SCREEN_HEIGHT) / static_cast<float>(info_.display_height);
+    BoxEmu::get().display_size(static_cast<size_t>(info_.display_width * scale), SCREEN_HEIGHT);
+  }
+
+  virtual void set_fill_video_setting() override { BoxEmu::get().display_size(SCREEN_WIDTH, SCREEN_HEIGHT); }
+
+  virtual std::string get_save_extension() const override { return info_.save_extension; }
+
+  const emu::sdk::CoreInfo &info_;
+  emu::sdk::Core &core_;
+  emu::sdk::Status status_{emu::sdk::Status::Error};
+};

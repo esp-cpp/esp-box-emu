@@ -41,3 +41,7 @@
 	path = components/emu-ui
 	url = https://github.com/esp-cpp/emu-ui.git
 	branch = main
+[submodule "components/emu-sdk"]
+	path = components/emu-sdk
+	url = https://github.com/esp-cpp/emu-sdk.git
+	branch = main

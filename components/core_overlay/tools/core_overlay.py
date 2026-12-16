@@ -22,7 +22,7 @@ steps:
         firmware-wide free() wrapper).
       Running it again does nothing (the renamed sections match nothing).
 
-  core_overlay.py image <objcopy> <app.elf> <app.map> --cores=<dir> [--report]
+  core_overlay.py image <objcopy> <app.elf> <app.map> --cores=<dir> [--sdk-core=<file>...] [--report]
       (POST_BUILD of the app, before the .bin is made; it must be the last
       step that changes the ELF) marks the members .core_ovl.<core> NOBITS,
       so elf2image leaves the instruction-bus sections out of the image, and
@@ -33,7 +33,11 @@ steps:
       then the code. On the card the files go in /sdcard/cores/<the first 8
       hex digits of that SHA-256>/ (only this link can run them);
       <dir>/cores.json lists them for emulink and the web console, which
-      copy them there. Then it checks that nothing resident reaches into the
+      copy them there. The emulator-SDK core files the firmware ships
+      (--sdk-core, built with it: components/emu-sdk) are copied there too
+      and listed with them, so they travel with the build's files (they fit
+      any firmware with the SDK; the build's folder holds them only so that
+      the hosts' copying stays as it is). Then it checks that nothing resident reaches into the
       overlay, because only one core's code is there at a time (or none):
       - no boot-time constructor points into the overlay;
       - every resident word that is the address of an overlay function (on
@@ -63,7 +67,7 @@ import zlib
 from array import array
 
 # the overlay's members (src/core_overlay.c has the same)
-CORES = ("nes", "gbc", "sms", "msx", "genesis", "doom", "darkforces", "pico8")
+CORES = ("gbc", "sms", "msx", "genesis", "doom", "darkforces", "pico8")
 # the core files' header (src/core_overlay.c core_header_t)
 CORE_MAGIC = b"BOXCORE\0"
 CORE_FORMAT = 1
@@ -153,13 +157,14 @@ def rename(objcopy, archive, core, keeps):
           "COMDAT code sections stay resident")
 
 
-def write_cores(cores_dir, elf, code):
-    """the core files (and cores.json) for this final ELF; code: core -> (address, bytes)"""
+def write_cores(cores_dir, elf, code, sdk_cores=()):
+    """the core files (and cores.json) for this final ELF; code: core -> (address, bytes); sdk_cores: the
+    emulator-SDK core files to ship with them"""
     elf_sha256 = hashlib.sha256(bytes(elf)).digest()
     card_dir = f"cores/{elf_sha256[:4].hex()}"
     os.makedirs(cores_dir, exist_ok=True)
     for f in os.listdir(cores_dir):
-        if f.endswith(".bin") or f == "cores.json":
+        if f.endswith((".bin", ".core")) or f == "cores.json":
             os.remove(os.path.join(cores_dir, f))
     listing = []
     for core in CORES:
@@ -173,6 +178,19 @@ def write_cores(cores_dir, elf, code):
             f.write(header.ljust(CORE_HEADER_SIZE, b"\0") + data)
         listing.append({"core": core, "file": f"{core}.bin", "address": f"{address:#x}", "size": len(data),
                         "crc32": f"{crc:08x}"})
+    for path in sdk_cores:
+        # (components/emu-sdk/include/emu/core_file.h: its name, base, image
+        # size and CRC-32)
+        data = open(path, "rb").read()
+        if data[:8] != b"EMUCORE\0":
+            sys.exit(f"core_overlay: {path} is not an emulator-SDK core file")
+        name = data[32:48].split(b"\0")[0].decode()
+        base, image_size = struct.unpack_from("<II", data, 52)
+        (crc,) = struct.unpack_from("<I", data, 80)
+        file = os.path.basename(path)
+        shutil.copyfile(path, os.path.join(cores_dir, file))
+        listing.append({"core": name, "file": file, "address": f"{base:#x}", "size": image_size,
+                        "crc32": f"{crc:08x}"})
     with open(os.path.join(cores_dir, "cores.json"), "w") as f:
         json.dump({"elf_sha256": elf_sha256.hex(), "card_dir": card_dir, "files": listing}, f, indent=2)
     total = sum(e["size"] for e in listing)
@@ -184,7 +202,7 @@ SHT_PROGBITS, SHT_NOBITS = 1, 8
 SHF_WRITE, SHF_ALLOC, SHF_EXECINSTR = 0x1, 0x2, 0x4
 
 
-def image(objcopy, elf_path, map_path, cores_dir, report):
+def image(objcopy, elf_path, map_path, cores_dir, report, sdk_cores=()):
     elf = bytearray(open(elf_path, "rb").read())
     (shoff,) = struct.unpack_from("<I", elf, 0x20)
     shentsize, shnum, shstrndx = struct.unpack_from("<HHH", elf, 0x2E)
@@ -225,7 +243,7 @@ def image(objcopy, elf_path, map_path, cores_dir, report):
         struct.pack_into("<I", elf, shoff + i * shentsize + 4, SHT_NOBITS)
         s[1] = SHT_NOBITS
     open(elf_path, "wb").write(elf)
-    write_cores(cores_dir, elf, code)
+    write_cores(cores_dir, elf, code, sdk_cores)
     print(f"core_overlay: overlay at {ovl_start:#x}, largest {(ovl_end - ovl_start) // 1024} KB")
 
     member_of_shndx = {i: n[len(".core_ovl."):] for i, n in members}
@@ -408,7 +426,8 @@ def main(argv):
         cores_dir = next((a.split("=", 1)[1] for a in args[3:] if a.startswith("--cores=")), None)
         if not cores_dir:
             sys.exit("core_overlay: image needs --cores=<dir> (where the core files go)")
-        image(args[0], args[1], args[2], cores_dir, "--report" in args[3:])
+        image(args[0], args[1], args[2], cores_dir, "--report" in args[3:],
+              [a.split("=", 1)[1] for a in args[3:] if a.startswith("--sdk-core=")])
         split_map(args[2])
     else:
         sys.exit(__doc__)

@@ -50,7 +50,6 @@ extern uint8_t _core_ovl_start[], _core_ovl_end[];
 #define CORE_OVL_SYMBOLS(name)                                                                                        \
   extern const char _core_ovl_##name##_size[];                                                                         \
   extern const ctor_fn _core_ovl_ctors_##name##_start[], _core_ovl_ctors_##name##_end[];
-CORE_OVL_SYMBOLS(nes)
 CORE_OVL_SYMBOLS(gbc)
 CORE_OVL_SYMBOLS(sms)
 CORE_OVL_SYMBOLS(msx)
@@ -70,8 +69,8 @@ typedef struct {
 
 // (tools/core_overlay.py CORES)
 static const member_t s_members[] = {
-    CORE_OVL_MEMBER(nes),     CORE_OVL_MEMBER(gbc),  CORE_OVL_MEMBER(sms),        CORE_OVL_MEMBER(msx),
-    CORE_OVL_MEMBER(genesis), CORE_OVL_MEMBER(doom), CORE_OVL_MEMBER(darkforces), CORE_OVL_MEMBER(pico8),
+    CORE_OVL_MEMBER(gbc),  CORE_OVL_MEMBER(sms),        CORE_OVL_MEMBER(msx),   CORE_OVL_MEMBER(genesis),
+    CORE_OVL_MEMBER(doom), CORE_OVL_MEMBER(darkforces), CORE_OVL_MEMBER(pico8),
 };
 #define NUM_MEMBERS (int)(sizeof(s_members) / sizeof(s_members[0]))
 

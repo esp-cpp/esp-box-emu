@@ -107,7 +107,7 @@ that removes the frame-rate cap for maximum speed.
 
 | System | Core | Unlocked mode | Notes |
 | --- | --- | :---: | --- |
-| NES | [nofrendo](https://github.com/espressif/esp32-nesemu) | ✅ | D-Pad / A / B / Start / Select |
+| NES | [nofrendo](https://github.com/espressif/esp32-nesemu) ¹ | ✅ | D-Pad / A / B / Start / Select |
 | Game Boy / Color | [gnuboy](https://github.com/rofl0r/gnuboy) | ✅ | D-Pad / A / B / Start / Select |
 | Sega Master System / Game Gear | [smsplus](https://github.com/ekeeke/smsplus-gx) | ✅ | D-Pad / A / B / Start / Select |
 | Sega Genesis / Mega Drive | [gwenesis](https://github.com/bzhxx/gwenesis) | — | Full speed with sound; 6-button pad (A→B, B→A, C→Y) |
@@ -115,6 +115,11 @@ that removes the frame-rate cap for maximum speed.
 | Doom | [prboom](https://prboom.sourceforge.net/) | — | Full speed with audio **and haptic feedback** |
 | Dark Forces | [The Force Engine](https://theforceengine.github.io/) (via [BSzili's Amiga port](https://github.com/BSzili/TheForceEngine/tree/amiga)) | — | Software renderer, iMuse sound effects and OPL3 music; see [Dark Forces setup](#dark-forces-setup) |
 | PICO-8 | [femto8](https://github.com/benbaker76/femto8) | — | `.p8` and `.p8.png` carts; D-Pad, A/Y = O, B/X = X, START = PICO-8 pause menu; save states; cartdata saves to `pico8/cdata/`; see [PICO-8 setup](#pico-8-setup) |
+
+¹ An [emulator SDK](https://github.com/esp-cpp/emu-sdk) core: one file,
+`nes.core`, built apart from the firmware against a versioned API, which runs
+on any firmware build with that API's version (see
+[Core files on the SD card](#core-files-on-the-sd-card)).
 
 Every core is a submodule ([esp-cpp/nofrendo](https://github.com/esp-cpp/nofrendo),
 [gnuboy](https://github.com/esp-cpp/gnuboy), [smsplus](https://github.com/esp-cpp/smsplus),
@@ -395,6 +400,17 @@ from the SD card, not the firmware image.
   code calls into the rest of the firmware at that link's addresses, so a
   file only works with the firmware it was built with. Each file's header has
   the firmware's ELF SHA-256 and a CRC-32 of the code.
+- **Emulator-SDK cores:** NES is not in the firmware's link at all. Its core,
+  `components/nes/nofrendo/sdk`, is built against the
+  [emulator SDK](https://github.com/esp-cpp/emu-sdk) (`components/emu-sdk`)
+  into one file, `nes.core`, which calls the firmware only through the SDK's
+  versioned API: it runs on any firmware with that API's version, whatever
+  else changed. When a game starts, the firmware reads the file into PSRAM,
+  links its imports and maps it at its own addresses
+  ([main/sdk_cart.hpp](main/sdk_cart.hpp), [main/sdk_host.cpp](main/sdk_host.cpp));
+  it gives the memory back when the game ends. The build makes `nes.core` and
+  ships it with its other core files (`build/cores`, the same folder on the
+  card), so the copying below handles it too.
 - **On the card:** `/sdcard/cores/<the first 8 hex digits of the ELF
   SHA-256>/`. A file that is missing, damaged or from another build is
   refused: the launcher says why, and `emulink launch` fails with the same
@@ -406,8 +422,8 @@ from the SD card, not the firmware image.
     running (after `idf.py flash`).
   - The web console's System tab, and its Full flash of the published build,
     do it from the browser.
-  - By hand: copy `build/cores/*.bin` to the folder that `emulink status`
-    names as `cores.dir`.
+  - By hand: copy `build/cores/*.bin` and `*.core` to the folder that
+    `emulink status` names as `cores.dir`.
 
 ### Measuring performance and memory
 

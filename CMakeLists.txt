@@ -12,8 +12,10 @@ set(EXTRA_COMPONENT_DIRS
 # add compile definition ARDUINO_ARCH_ESP32, enabling jpegdec simd support
 add_compile_definitions(ARDUINO_ARCH_ESP32)
 
-### NES ###
-set(NES_COMPONENTS "nes")
+### NES: an emulator-SDK core file, nes.core, which the build makes from
+### components/nes/nofrendo/sdk and ships with its other core files (see the
+### SDK cores below, components/emu-sdk, main/sdk_cart.hpp) ###
+set(NES_SDK_CORE ON)
 
 ### GBC ###
 set(GBC_COMPONENTS "gbc")
@@ -41,8 +43,7 @@ set(PICO8_COMPONENTS "pico8")
 
 add_compile_definitions(BOARD_HAS_PSRAM)
 
-# if NES_COMPONENTS is set, add compile definitions for the NES
-if(NES_COMPONENTS)
+if(NES_SDK_CORE)
   add_compile_definitions(ENABLE_NES)
 endif()
 
@@ -88,7 +89,6 @@ endif()
 
 # make the components list for the emulators we want
 set(EMULATOR_COMPONENTS
-  ${NES_COMPONENTS}
   ${GBC_COMPONENTS}
   ${SMS_COMPONENTS}
   ${SNES_COMPONENTS}
@@ -101,7 +101,7 @@ set(EMULATOR_COMPONENTS
 
 set(
   COMPONENTS
-  "main esptool_py esp_lcd esp_psram task format display display_drivers monitor timer ${EMULATOR_COMPONENTS} core_overlay box-emu gui menu settings emulink"
+  "main esptool_py esp_lcd esp_psram task format display display_drivers monitor timer ${EMULATOR_COMPONENTS} core_overlay box-emu gui menu settings emulink emu-sdk"
   CACHE STRING
   "List of components to include"
   FORCE
@@ -110,6 +110,19 @@ set(
 project(esp-box-emu)
 
 set(CMAKE_CXX_STANDARD 20)
+
+# The emulator-SDK cores this firmware ships (NES_SDK_CORE above), built with
+# it (components/emu-sdk/cmake/emu_host.cmake). Their files go to the card
+# with the code overlay's core files (core_overlay.py --sdk-core); the link
+# learns their sizes (main/carts.hpp) and CRCs (so the ELF, which names the
+# core folder, changes whenever a core does: the hosts skip files already
+# there at their size)
+set(sdk_core_args)
+if(NES_SDK_CORE)
+  include(${CMAKE_CURRENT_LIST_DIR}/components/emu-sdk/cmake/emu_host.cmake)
+  emu_sdk_ship_cores(OUTPUT sdk_core_files CORES nes ${CMAKE_CURRENT_LIST_DIR}/components/nes/nofrendo/sdk)
+  list(TRANSFORM sdk_core_files PREPEND "--sdk-core=" OUTPUT_VARIABLE sdk_core_args)
+endif()
 
 # The game cores' code overlay (components/core_overlay): after linking, the
 # cores' relocated code goes out of the image into core files (build/cores, for
@@ -121,7 +134,7 @@ idf_build_get_property(python PYTHON)
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf POST_BUILD
   COMMAND ${python} ${CMAKE_CURRENT_LIST_DIR}/components/core_overlay/tools/core_overlay.py image ${CMAKE_OBJCOPY}
           $<TARGET_FILE:${CMAKE_PROJECT_NAME}.elf> ${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}.map
-          --cores=${CMAKE_BINARY_DIR}/cores
+          --cores=${CMAKE_BINARY_DIR}/cores ${sdk_core_args}
   COMMENT "Writing the game cores' code overlay to its core files"
   VERBATIM)
 
