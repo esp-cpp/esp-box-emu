@@ -31,14 +31,6 @@ SECTIONS
 {
   OVERLAY : NOCROSSREFS
   {
-    .core_ovl.nes
-    {
-      _core_ovl_ctors_nes_start = ABSOLUTE(.);
-      KEEP(*(SORT(.core_ovl_ctors_nes.*))) KEEP(*(.core_ovl_ctors_nes))
-      _core_ovl_ctors_nes_end = ABSOLUTE(.);
-      *(.core_ovl.nes.*)
-      . = ALIGN(16);
-    }
     .core_ovl.gbc
     {
       _core_ovl_ctors_gbc_start = ABSOLUTE(.);
@@ -96,11 +88,10 @@ SECTIONS
       . = ALIGN(16);
     }
   } > core_ovl_seg
-  _core_ovl_start = ADDR(.core_ovl.nes);
+  _core_ovl_start = ADDR(.core_ovl.gbc);
   /* after an OVERLAY, . is its start plus its largest member */
   _core_ovl_end = ALIGN(., 16);
 }
-_core_ovl_nes_size = SIZEOF(.core_ovl.nes);
 _core_ovl_gbc_size = SIZEOF(.core_ovl.gbc);
 _core_ovl_sms_size = SIZEOF(.core_ovl.sms);
 _core_ovl_msx_size = SIZEOF(.core_ovl.msx);

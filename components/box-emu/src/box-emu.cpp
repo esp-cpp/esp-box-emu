@@ -597,6 +597,26 @@ bool BoxEmu::frame_slot_free() const {
   return video_queue_ == nullptr || uxQueueMessagesWaiting(video_queue_) == 0;
 }
 
+bool BoxEmu::frame_in_use(const void *frame) const {
+  if (video_queue_ == nullptr || frame == nullptr) {
+    return false;
+  }
+  std::lock_guard<std::mutex> lk(video_frame_mutex_);
+  if (drawing_frame_.load(std::memory_order_acquire) == frame) {
+    return true;
+  }
+  const void *queued = nullptr;
+  return xQueuePeek(video_queue_, &queued, 0) == pdTRUE && queued == frame;
+}
+
+void BoxEmu::wait_video_idle(uint32_t timeout_ms) {
+  const int64_t end = esp_timer_get_time() + int64_t{timeout_ms} * 1000;
+  while (!(frame_slot_free() && drawing_frame_.load(std::memory_order_acquire) == nullptr) &&
+         esp_timer_get_time() < end) {
+    vTaskDelay(1);
+  }
+}
+
 VideoSetting BoxEmu::video_setting() const {
   return video_setting_;
 }
@@ -863,17 +883,27 @@ const uint16_t* BoxEmu::palette() const {
 
 bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, bool &task_notified) {
   const void *_frame_ptr;
-  if (xQueueReceive(video_queue_, &_frame_ptr, portMAX_DELAY) != pdTRUE) {
+  // the next frame: peeked, then taken under the mutex together with noting
+  // it as the one being drawn (frame_in_use() never misses it)
+  if (xQueuePeek(video_queue_, &_frame_ptr, portMAX_DELAY) != pdTRUE) {
     return false;
   }
+  {
+    std::lock_guard<std::mutex> lk(video_frame_mutex_);
+    if (xQueueReceive(video_queue_, &_frame_ptr, 0) != pdTRUE) {
+      return false;
+    }
+    drawing_frame_.store(_frame_ptr, std::memory_order_release);
+  }
   // Account the blit (everything after the dequeue, whichever path returns)
-  // for the per-frame display-time report.
+  // for the per-frame display-time report; then the frame is free again.
   struct BlitTimer {
     BoxEmu &box;
     uint32_t t0;
     ~BlitTimer() {
       box.blit_cycles_.fetch_add(esp_cpu_get_cycle_count() - t0, std::memory_order_relaxed);
       box.frames_blitted_.fetch_add(1, std::memory_order_relaxed);
+      box.drawing_frame_.store(nullptr, std::memory_order_release);
     }
   } blit_timer{*this, esp_cpu_get_cycle_count()};
   static constexpr int num_lines_to_write = num_rows_in_framebuffer;

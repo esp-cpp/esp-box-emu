@@ -78,7 +78,9 @@ public:
   /// speaker amplifier is held off across the switch, see the definition.
   void audio_sample_rate(int rate);
   uint32_t audio_sample_rate() const { return Bsp::get().audio_sample_rate(); }
-  void play_audio(const uint8_t *data, size_t size) { Bsp::get().play_audio(data, size); }
+  /// Queues what fits of `data` for playback (whole frames; it never waits):
+  /// returns the bytes taken
+  size_t play_audio(const uint8_t *data, size_t size) { return Bsp::get().play_audio(data, size); }
   void play_audio(const std::vector<uint8_t> &data) { Bsp::get().play_audio(std::span<const uint8_t>(data)); }
 
   /// The Version of the BoxEmu
@@ -187,6 +189,13 @@ public:
   /// ~31 ms per frame, so an emulator running faster than that can poll this at
   /// frame start and skip rendering pixels for frames the panel can never show.
   bool frame_slot_free() const;
+  /// Whether the video task still reads `frame`: queued, or being drawn. Its
+  /// owner may write it again once this says no.
+  bool frame_in_use(const void *frame) const;
+  /// Waits (up to `timeout_ms`) until the video task holds no frame: none
+  /// queued, none being drawn (e.g. before the memory of the last frame, or of
+  /// the palette it is drawn with, goes away).
+  void wait_video_idle(uint32_t timeout_ms = 100);
   /// Number of frames push_frame() has discarded because the video task was
   /// still busy with the previous one (the queue holds a single frame). Counts
   /// since boot; callers diff it over a window. A rising count means the
@@ -467,6 +476,10 @@ protected:
   std::atomic<VideoSetting> video_setting_{VideoSetting::FIT};
   std::unique_ptr<espp::Task> video_task_{nullptr};
   QueueHandle_t video_queue_{nullptr};
+  // the frame the video task is drawing (taken from the queue under the
+  // mutex, so frame_in_use() sees a frame in one place or the other)
+  mutable std::mutex video_frame_mutex_;
+  std::atomic<const void *> drawing_frame_{nullptr};
   std::atomic<uint32_t> frames_dropped_{0};
   std::atomic<uint32_t> frames_blitted_{0};
   std::atomic<uint32_t> blit_cycles_{0};
