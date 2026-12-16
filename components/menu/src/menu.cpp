@@ -33,6 +33,7 @@ Menu::Menu(const Config &config)
                       .get = [&emu] { return (int)emu.video_setting(); },
                       .set = [&emu](int v) { emu.video_setting(static_cast<VideoSetting>(v)); },
                       .symbol = LV_SYMBOL_IMAGE});
+  for (const auto &row : config.game_settings) settings.push_back(row);
   {
     std::lock_guard<std::recursive_mutex> lk(mutex_);
     // (the launcher's screen comes back when the menu goes)

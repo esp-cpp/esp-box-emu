@@ -71,6 +71,11 @@ public:
   void brightness(float v){ Bsp::get().brightness(v); }
   float brightness() const { return Bsp::get().brightness(); }
   bool is_muted() const { return Bsp::get().is_muted(); }
+  /// The game runs unlocked (as fast as it can: X in the emulators). The
+  /// box never waits for audio, so nothing paces a game; kept for those
+  /// that ask. The cart sets it back to false when the game ends.
+  void unlocked(bool unlocked) { unlocked_ = unlocked; }
+  bool unlocked() const { return unlocked_; }
   void mute(bool v) { Bsp::get().mute(v); }
   void volume(float volume) { Bsp::get().volume(volume); }
   float volume() const { return Bsp::get().volume(); }
@@ -481,6 +486,7 @@ protected:
   mutable std::mutex video_frame_mutex_;
   std::atomic<const void *> drawing_frame_{nullptr};
   std::atomic<uint32_t> frames_dropped_{0};
+  std::atomic<bool> unlocked_{false};
   std::atomic<uint32_t> frames_blitted_{0};
   std::atomic<uint32_t> blit_cycles_{0};
 

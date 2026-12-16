@@ -1,4 +1,6 @@
 // The emulator SDK's firmware services (emu/sdk.hpp: what a core file calls)
+// that are the board's: video, audio, input, stats, the scratch pool,
+// host::unlocked (emu-sdk's host/services.cpp has the rest)
 // on the ESP-Box, and their export table (emu-sdk's cmake/emu_host.cmake).
 // Plain forwarding to the firmware's own APIs: none of their types reach a
 // core, so they can change freely.
@@ -45,6 +47,7 @@ uint32_t play(const int16_t *stereo, uint32_t frames) noexcept {
   constexpr size_t frame_bytes = 2 * sizeof(int16_t);
   return BoxEmu::get().play_audio(reinterpret_cast<const uint8_t *>(stereo), frames * frame_bytes) / frame_bytes;
 }
+bool muted() noexcept { return BoxEmu::get().is_muted(); }
 } // namespace audio
 
 namespace input {
@@ -71,38 +74,8 @@ Buttons buttons() noexcept {
 }
 } // namespace input
 
-namespace timer {
-int64_t now_us() noexcept { return esp_timer_get_time(); }
-void sleep_us(uint32_t us) noexcept { usleep(us); }
-} // namespace timer
 
 namespace memory {
-void *alloc(size_t bytes, Kind kind, size_t align) noexcept {
-  uint32_t caps = MALLOC_CAP_8BIT;
-  switch (kind) {
-  case Kind::Psram:
-    caps |= MALLOC_CAP_SPIRAM;
-    break;
-  case Kind::Internal:
-    caps |= MALLOC_CAP_INTERNAL;
-    break;
-  case Kind::Dma:
-    caps |= MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
-    break;
-  case Kind::Any:
-  default:
-    break;
-  }
-  const auto get = [&](uint32_t c) {
-    return align > 4 ? heap_caps_aligned_alloc(align, bytes, c) : heap_caps_malloc(bytes, c);
-  };
-  if (kind == Kind::Any) { // PSRAM first
-    void *p = get(caps | MALLOC_CAP_SPIRAM);
-    return p ? p : get(caps);
-  }
-  return get(caps);
-}
-void free(void *p) noexcept { heap_caps_free(p); }
 void *pool_alloc(size_t bytes) noexcept { return shared_malloc(bytes); }
 void pool_clear() noexcept { shared_mem_clear(); }
 size_t pool_used() noexcept { return shared_num_bytes_allocated(); }
@@ -116,26 +89,9 @@ void frame_time(uint64_t us) noexcept {
 void reset() noexcept { reset_frame_time(); }
 } // namespace stats
 
-namespace console {
-void vprint(Level level, const char *fmt, va_list args) noexcept {
-  char line[256];
-  vsnprintf(line, sizeof line, fmt, args);
-  static constexpr char kLevel[] = "?EWID";
-  const auto l = static_cast<uint32_t>(level);
-  printf("[core/%c] %s\n", l < sizeof kLevel - 1 ? kLevel[l] : '?', line);
-}
-void print(Level level, const char *fmt, ...) noexcept {
-  va_list args;
-  va_start(args, fmt);
-  vprint(level, fmt, args);
-  va_end(args);
-}
-} // namespace console
 
 namespace host {
-uint32_t version() noexcept { return kVersion; }
-void panic(const char *why) noexcept { esp_system_abort(why); }
-void *std_stream(int fd) noexcept { return fd == 0 ? stdin : fd == 1 ? stdout : fd == 2 ? stderr : nullptr; }
+void unlocked(bool unlocked) noexcept { BoxEmu::get().unlocked(unlocked); }
 } // namespace host
 
 } // namespace v1

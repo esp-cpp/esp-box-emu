@@ -18,6 +18,7 @@
 #include "box-emu.hpp"
 #include "rom_info.hpp"
 #include "menu.hpp"
+#include "sdk_settings.hpp"
 #include "settings.hpp"
 
 /// This class is the base class for all carts.
@@ -70,6 +71,9 @@ public:
           },
           .game_title = info_.name,
           .console_key = console_info(console_of(info_.platform)).key,
+          // an emulator-SDK core's own settings (open while its cart is
+          // made: carts.hpp)
+          .game_settings = sdk_core_setting_rows(),
           .log_level = espp::Logger::Verbosity::WARN
           });
     // create the save directory if it doesn't exist
@@ -81,6 +85,7 @@ public:
 
   virtual ~Cart() {
     logger_.info("Base dtor");
+    BoxEmu::get().unlocked(false); // (the next game starts locked)
   }
 
   /// Where the save states are (the launcher counts them)
