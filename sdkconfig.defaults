@@ -37,6 +37,13 @@ CONFIG_ESP_TIMER_TASK_STACK_SIZE=8192
 # Doubling the I-cache helps all subsystems. Costs ~16KB of internal SRAM.
 CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
 
+# Memory protection off: an emulator-SDK core's fast code (emu-sdk's
+# include/emu/fast.h) runs from internal RAM the loader writes, and with
+# protection on internal RAM is either writable (data) or executable (code),
+# never both. Nothing untrusted runs here; it is only that W^X split that is
+# lost (as on the Tab5).
+CONFIG_ESP_SYSTEM_MEMPROT=n
+
 # SPIRAM Configuration
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_USE_MALLOC=y

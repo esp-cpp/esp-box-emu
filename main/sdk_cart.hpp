@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <string>
 
@@ -130,8 +131,12 @@ protected:
   }
 
   virtual void set_fit_video_setting() override {
-    const float scale = static_cast<float>(SCREEN_HEIGHT) / static_cast<float>(info_.display_height);
-    BoxEmu::get().display_size(static_cast<size_t>(info_.display_width * scale), SCREEN_HEIGHT);
+    // the largest size that keeps the picture's aspect and fits the panel
+    // both ways (a Genesis's 320 x 224 is the panel's width already)
+    const float scale = std::min(static_cast<float>(SCREEN_WIDTH) / static_cast<float>(info_.display_width),
+                                 static_cast<float>(SCREEN_HEIGHT) / static_cast<float>(info_.display_height));
+    BoxEmu::get().display_size(static_cast<size_t>(info_.display_width * scale),
+                               static_cast<size_t>(info_.display_height * scale));
   }
 
   virtual void set_fill_video_setting() override { BoxEmu::get().display_size(SCREEN_WIDTH, SCREEN_HEIGHT); }

@@ -180,15 +180,6 @@ std::vector<emu_ui::Row> Gui::settings_rows() {
                     if (play_haptic_) play_haptic_();
                   },
                   .symbol = LV_SYMBOL_PLAY});
-  // the Genesis 68000 clock (125% removes most in-game slowdown, e.g. Sonic
-  // losing rings, at the cost of fewer frames drawn)
-  rows.push_back({.label = "Genesis CPU", .kind = K::CHOICE, .choices = {"Normal", "125%"},
-                  .get = [] { return Settings::genesis_cpu_choice(AppSettings::get().get_settings().genesis_cpu_percent) > 100 ? 1 : 0; },
-                  .set = [](int v) {
-                    const uint8_t choice = Settings::genesis_cpu_choice(v ? 125 : 100);
-                    AppSettings::get().modify([choice](Settings &s) { s.genesis_cpu_percent = choice; });
-                  },
-                  .symbol = LV_SYMBOL_CHARGE});
   rows.push_back({.label = "USB drive", .kind = K::TOGGLE, .get = [&emu] { return emu.is_usb_enabled() ? 1 : 0; },
                   .set = [this](int v) { set_usb_drive(v != 0); },
                   .note =

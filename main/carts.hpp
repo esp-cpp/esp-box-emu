@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstring>
 #include <memory>
 #include <string>
 #include <sys/stat.h>
@@ -14,11 +15,11 @@
 #include "darkforces_cart.hpp"
 #include "doom_cart.hpp"
 #include "gbc_cart.hpp"
-#include "genesis_cart.hpp"
 #include "msx_cart.hpp"
 #include "pico8_cart.hpp"
 #include "sdk_cart.hpp"
 #include "sdk_settings.hpp"
+#include "settings.hpp"
 #include "sms_cart.hpp"
 
 // The code overlay member (components/core_overlay) of a platform's core.
@@ -30,9 +31,6 @@ inline const char *overlay_core(Emulator platform) {
   case Emulator::SEGA_MASTER_SYSTEM:
   case Emulator::SEGA_GAME_GEAR:
     return "sms";
-  case Emulator::SEGA_GENESIS:
-  case Emulator::SEGA_MEGA_DRIVE:
-    return "genesis";
   case Emulator::MSX:
     return "msx";
   case Emulator::DOOM:
@@ -49,6 +47,7 @@ inline const char *overlay_core(Emulator platform) {
 // The sizes of the emulator-SDK core files this firmware ships (absolute
 // symbols from the link: emu-sdk's emu_sdk_ship_cores)
 extern "C" const char emu_sdk_core_size_nes[];
+extern "C" const char emu_sdk_core_size_genesis[];
 
 /// The emulator-SDK core files this firmware ships: {core, file size}. The
 /// build puts them in its folder of core files, with the code overlay's
@@ -57,6 +56,9 @@ inline std::vector<std::pair<std::string, uint32_t>> sdk_core_files() {
   return {
 #if defined(ENABLE_NES)
       {"nes", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_nes))},
+#endif
+#if defined(ENABLE_GENESIS)
+      {"genesis", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_genesis))},
 #endif
   };
 }
@@ -68,6 +70,23 @@ inline std::string core_folder() {
   char dir[40];
   snprintf(dir, sizeof dir, "%s/cores/%02x%02x%02x%02x", BoxEmu::mount_point, sha[0], sha[1], sha[2], sha[3]);
   return dir;
+}
+
+/// A setting this firmware kept itself before a core had it, carried over to
+/// the core's the first time (afterwards the core's is the one): the
+/// launcher's Genesis 68000 clock (settings.bin), now the Genesis core's
+/// "cpu_clock" in its pause menu
+inline void carry_over_settings(const emu::sdk::CoreInfo &info) {
+  namespace cs = emu::sdk::core_settings;
+  if (strcmp(info.name, "genesis") != 0) {
+    return;
+  }
+  for (size_t i = 0; i < cs::count(); i++) {
+    if (strcmp(cs::setting(i)->key, "cpu_clock") == 0 && !cs::stored(i)) {
+      cs::set(i, Settings::genesis_cpu_choice(AppSettings::get().get_settings().genesis_cpu_percent) > 100 ? 1 : 0);
+      cs::changed(); // (the core reads it at start)
+    }
+  }
 }
 
 /// The cart of the emulator-SDK core file <core>.core in this firmware's core
@@ -91,6 +110,7 @@ inline std::unique_ptr<Cart> make_sdk_cart(const char *core, const Cart::Config 
   // its settings (the pause menu's rows: sdk_settings.hpp), before the cart
   // makes its menu
   emu::sdk::core_settings::open(*info, core_settings_path(info->name).c_str());
+  carry_over_settings(*info);
   auto cart = std::make_unique<SdkCart>(config, *info);
   if (!cart->started()) {
     error = cart->start_error();
@@ -106,6 +126,13 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
   // an emulator-SDK core: its own file, loaded and unloaded by its cart
   if (info.platform == Emulator::NES) {
     return make_sdk_cart("nes", Cart::Config{
+        .info = info,
+        .display = display,
+        .verbosity = espp::Logger::Verbosity::WARN
+      }, error);
+  }
+  if (info.platform == Emulator::SEGA_GENESIS || info.platform == Emulator::SEGA_MEGA_DRIVE) {
+    return make_sdk_cart("genesis", Cart::Config{
         .info = info,
         .display = display,
         .verbosity = espp::Logger::Verbosity::WARN
@@ -134,13 +161,6 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
   case Emulator::SEGA_MASTER_SYSTEM:
   case Emulator::SEGA_GAME_GEAR:
     return std::make_unique<SmsCart>(Cart::Config{
-        .info = info,
-        .display = display,
-        .verbosity = espp::Logger::Verbosity::WARN
-      });
-  case Emulator::SEGA_GENESIS:
-  case Emulator::SEGA_MEGA_DRIVE:
-    return std::make_unique<GenesisCart>(Cart::Config{
         .info = info,
         .display = display,
         .verbosity = espp::Logger::Verbosity::WARN
