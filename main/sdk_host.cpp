@@ -2,6 +2,7 @@
 // on the ESP-Box, and their export table (emu-sdk's cmake/emu_host.cmake).
 // Plain forwarding to the firmware's own APIs: none of their types reach a
 // core, so they can change freely.
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 
@@ -15,6 +16,10 @@
 #include "emu/sdk.hpp"
 #include "shared_memory.h"
 #include "statistics.hpp"
+
+// the frames the running core has run: it reports each one's time
+// (stats::frame_time), and SdkCart::game_frames() gives the count to the link
+std::atomic<uint32_t> g_sdk_core_frames{0};
 
 namespace emu::sdk {
 inline namespace v1 {
@@ -104,7 +109,10 @@ size_t pool_used() noexcept { return shared_num_bytes_allocated(); }
 } // namespace memory
 
 namespace stats {
-void frame_time(uint64_t us) noexcept { update_frame_time(us); }
+void frame_time(uint64_t us) noexcept {
+  update_frame_time(us);
+  g_sdk_core_frames.fetch_add(1, std::memory_order_relaxed);
+}
 void reset() noexcept { reset_frame_time(); }
 } // namespace stats
 

@@ -1,10 +1,15 @@
 #pragma once
 
+#include <atomic>
 #include <string>
 
 #include "cart.hpp"
 #include "emu/loader.hpp"
 #include "emu/sdk.hpp"
+
+/// The frames the running core has run (sdk_host.cpp: one per
+/// stats::frame_time)
+extern std::atomic<uint32_t> g_sdk_core_frames;
 
 /// A game whose core is an emulator-SDK core file (esp-cpp/emu-sdk):
 /// <core>.core, built apart from the firmware's link, in the firmware's core
@@ -26,6 +31,7 @@ public:
         .rom_data = romdata_,
         .rom_size = static_cast<uint32_t>(rom_size_bytes_),
     };
+    g_sdk_core_frames.store(0, std::memory_order_relaxed);
     status_ = core_.start(game);
     if (status_ != emu::sdk::Status::Ok) {
       logger_.error("the {} core did not start the game ({})", info_.name, static_cast<int>(status_));
@@ -61,6 +67,8 @@ public:
   }
 
   virtual bool supports_resume() const override { return true; }
+
+  virtual uint32_t game_frames() const override { return g_sdk_core_frames.load(std::memory_order_relaxed); }
 
   virtual void reset() override {
     Cart::reset();
