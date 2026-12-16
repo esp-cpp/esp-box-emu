@@ -34,6 +34,8 @@ public:
     slot_image_fn slot_image_callback;
     std::string game_title;  ///< in the menu's title bar
     std::string console_key; ///< rom_info's ConsoleInfo::key: the background
+    /// the game's own settings rows (after the shared ones)
+    std::vector<emu_ui::Row> game_settings{};
     espp::Logger::Verbosity log_level{espp::Logger::Verbosity::WARN};
   };
 

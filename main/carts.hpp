@@ -18,6 +18,7 @@
 #include "msx_cart.hpp"
 #include "pico8_cart.hpp"
 #include "sdk_cart.hpp"
+#include "sdk_settings.hpp"
 #include "sms_cart.hpp"
 
 // The code overlay member (components/core_overlay) of a platform's core.
@@ -87,6 +88,9 @@ inline std::unique_ptr<Cart> make_sdk_cart(const char *core, const Cart::Config 
     error = why;
     return nullptr;
   }
+  // its settings (the pause menu's rows: sdk_settings.hpp), before the cart
+  // makes its menu
+  emu::sdk::core_settings::open(*info, core_settings_path(info->name).c_str());
   auto cart = std::make_unique<SdkCart>(config, *info);
   if (!cart->started()) {
     error = cart->start_error();
