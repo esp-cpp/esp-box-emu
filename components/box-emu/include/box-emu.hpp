@@ -153,6 +153,9 @@ public:
   void deinitialize_memory();
   size_t copy_file_to_romdata(const std::string& filename);
   uint8_t *romdata() const;
+  /// romdata()'s bytes: the buffer for game files (a core's scratch block
+  /// when the firmware does not read its game)
+  static size_t romdata_size();
 
   /////////////////////////////////////////////////////////////////////////////
   // Gamepad

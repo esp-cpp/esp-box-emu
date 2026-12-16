@@ -193,6 +193,8 @@ espp::SdCard *BoxEmu::sdcard_component() const {
 
 static constexpr size_t memory_size = 4*1024*1024;
 
+size_t BoxEmu::romdata_size() { return memory_size; }
+
 extern "C" uint8_t *osd_getromdata() {
   auto &emu = BoxEmu::get();
   return emu.romdata();

@@ -13,8 +13,6 @@
 #include "display.hpp"
 
 #include "darkforces_cart.hpp"
-#include "doom_cart.hpp"
-#include "msx_cart.hpp"
 #include "pico8_cart.hpp"
 #include "sdk_cart.hpp"
 #include "sdk_settings.hpp"
@@ -23,10 +21,6 @@
 // The code overlay member (components/core_overlay) of a platform's core.
 inline const char *overlay_core(Emulator platform) {
   switch (platform) {
-  case Emulator::MSX:
-    return "msx";
-  case Emulator::DOOM:
-    return "doom";
   case Emulator::DARK_FORCES:
     return "darkforces";
   case Emulator::PICO8:
@@ -44,6 +38,8 @@ extern "C" const char emu_sdk_core_size_gb[];
 extern "C" const char emu_sdk_core_size_gbc[];
 extern "C" const char emu_sdk_core_size_sms[];
 extern "C" const char emu_sdk_core_size_gg[];
+extern "C" const char emu_sdk_core_size_msx[];
+extern "C" const char emu_sdk_core_size_doom[];
 
 /// The emulator-SDK core files this firmware ships: {core, file size}. They
 /// go in the shared folder of core files (shared_core_folder()), where the
@@ -63,6 +59,12 @@ inline std::vector<std::pair<std::string, uint32_t>> sdk_core_files() {
 #if defined(ENABLE_SMS)
       {"sms", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_sms))},
       {"gg", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_gg))},
+#endif
+#if defined(ENABLE_MSX)
+      {"msx", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_msx))},
+#endif
+#if defined(ENABLE_DOOM)
+      {"doom", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_doom))},
 #endif
   };
 }
@@ -160,6 +162,16 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
         .verbosity = espp::Logger::Verbosity::WARN
       }, error);
   }
+  // (they read their own files: the 4 MB buffer for game files is the core's
+  // scratch block, LaunchInfo::scratch)
+  if (info.platform == Emulator::MSX || info.platform == Emulator::DOOM) {
+    return make_sdk_cart(info.platform == Emulator::MSX ? "msx" : "doom", Cart::Config{
+        .info = info,
+        .copy_romdata = false,
+        .display = display,
+        .verbosity = espp::Logger::Verbosity::WARN
+      }, error);
+  }
   // the core's code first (only one core's code is in PSRAM at a time; the
   // caller unloads it when the cart is gone)
   const char *core = overlay_core(info.platform);
@@ -172,20 +184,6 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
     return nullptr;
   }
   switch (info.platform) {
-  case Emulator::MSX:
-    return std::make_unique<MsxCart>(Cart::Config{
-        .info = info,
-        .copy_romdata = false,
-        .display = display,
-        .verbosity = espp::Logger::Verbosity::WARN
-      });
-  case Emulator::DOOM:
-    return std::make_unique<DoomCart>(Cart::Config{
-        .info = info,
-        .copy_romdata = false,
-        .display = display,
-        .verbosity = espp::Logger::Verbosity::WARN
-      });
   case Emulator::DARK_FORCES:
     return std::make_unique<DarkForcesCart>(Cart::Config{
         .info = info,

@@ -31,22 +31,6 @@ SECTIONS
 {
   OVERLAY : NOCROSSREFS
   {
-    .core_ovl.msx
-    {
-      _core_ovl_ctors_msx_start = ABSOLUTE(.);
-      KEEP(*(SORT(.core_ovl_ctors_msx.*))) KEEP(*(.core_ovl_ctors_msx))
-      _core_ovl_ctors_msx_end = ABSOLUTE(.);
-      *(.core_ovl.msx.*)
-      . = ALIGN(16);
-    }
-    .core_ovl.doom
-    {
-      _core_ovl_ctors_doom_start = ABSOLUTE(.);
-      KEEP(*(SORT(.core_ovl_ctors_doom.*))) KEEP(*(.core_ovl_ctors_doom))
-      _core_ovl_ctors_doom_end = ABSOLUTE(.);
-      *(.core_ovl.doom.*)
-      . = ALIGN(16);
-    }
     .core_ovl.darkforces
     {
       _core_ovl_ctors_darkforces_start = ABSOLUTE(.);
@@ -64,12 +48,10 @@ SECTIONS
       . = ALIGN(16);
     }
   } > core_ovl_seg
-  _core_ovl_start = ADDR(.core_ovl.msx);
+  _core_ovl_start = ADDR(.core_ovl.darkforces);
   /* after an OVERLAY, . is its start plus its largest member */
   _core_ovl_end = ALIGN(., 16);
 }
-_core_ovl_msx_size = SIZEOF(.core_ovl.msx);
-_core_ovl_doom_size = SIZEOF(.core_ovl.doom);
 _core_ovl_darkforces_size = SIZEOF(.core_ovl.darkforces);
 _core_ovl_pico8_size = SIZEOF(.core_ovl.pico8);
 ASSERT(_core_ovl_start % 0x10000 == 0, "the core overlay must start on an MMU page")
