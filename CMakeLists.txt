@@ -21,11 +21,13 @@ set(NES_SDK_CORE ON)
 ### components/genesis/gwenesis/sdk ###
 set(GENESIS_SDK_CORE ON)
 
-### GBC ###
-set(GBC_COMPONENTS "gbc")
+### Game Boy / Color (gnuboy): likewise gb.core and gbc.core, from
+### components/gbc/gnuboy/sdk ###
+set(GBC_SDK_CORE ON)
 
-### SMS ###
-set(SMS_COMPONENTS "sms")
+### Master System / Game Gear (SMS Plus): likewise sms.core and gg.core, from
+### components/sms/smsplus/sdk ###
+set(SMS_SDK_CORE ON)
 
 ### MSX ###
 set(MSX_COMPONENTS "msx")
@@ -48,13 +50,11 @@ if(NES_SDK_CORE)
   add_compile_definitions(ENABLE_NES)
 endif()
 
-# if GBC_COMPONENTS is set, add compile definitions for the GBC
-if(GBC_COMPONENTS)
+if(GBC_SDK_CORE)
   add_compile_definitions(ENABLE_GBC)
 endif()
 
-# if SMS_COMPONENTS is set, add compile definitions for the SMS
-if(SMS_COMPONENTS)
+if(SMS_SDK_CORE)
   add_compile_definitions(ENABLE_SMS)
 endif()
 
@@ -89,8 +89,6 @@ endif()
 
 # make the components list for the emulators we want
 set(EMULATOR_COMPONENTS
-  ${GBC_COMPONENTS}
-  ${SMS_COMPONENTS}
   ${SNES_COMPONENTS}
   ${MSX_COMPONENTS}
   ${DOOM_COMPONENTS}
@@ -110,7 +108,7 @@ project(esp-box-emu)
 
 set(CMAKE_CXX_STANDARD 20)
 
-# The emulator-SDK cores this firmware ships (NES_SDK_CORE, GENESIS_SDK_CORE above), built with
+# The emulator-SDK cores this firmware ships (the *_SDK_CORE above), built with
 # it (components/emu-sdk/cmake/emu_host.cmake). Their files go to the card
 # with the code overlay's core files (core_overlay.py --sdk-core); the link
 # learns their sizes (main/carts.hpp) and CRCs (so the ELF, which names the
@@ -123,6 +121,12 @@ if(NES_SDK_CORE)
 endif()
 if(GENESIS_SDK_CORE)
   list(APPEND sdk_cores genesis ${CMAKE_CURRENT_LIST_DIR}/components/genesis/gwenesis/sdk)
+endif()
+if(GBC_SDK_CORE)
+  list(APPEND sdk_cores gb,gbc ${CMAKE_CURRENT_LIST_DIR}/components/gbc/gnuboy/sdk)
+endif()
+if(SMS_SDK_CORE)
+  list(APPEND sdk_cores sms,gg ${CMAKE_CURRENT_LIST_DIR}/components/sms/smsplus/sdk)
 endif()
 if(sdk_cores)
   include(${CMAKE_CURRENT_LIST_DIR}/components/emu-sdk/cmake/emu_host.cmake)

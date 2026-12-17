@@ -108,8 +108,8 @@ that removes the frame-rate cap for maximum speed.
 | System | Core | Unlocked mode | Notes |
 | --- | --- | :---: | --- |
 | NES | [nofrendo](https://github.com/espressif/esp32-nesemu) ¹ | ✅ | D-Pad / A / B / Start / Select |
-| Game Boy / Color | [gnuboy](https://github.com/rofl0r/gnuboy) | ✅ | D-Pad / A / B / Start / Select |
-| Sega Master System / Game Gear | [smsplus](https://github.com/ekeeke/smsplus-gx) | ✅ | D-Pad / A / B / Start / Select |
+| Game Boy / Color | [gnuboy](https://github.com/rofl0r/gnuboy) ¹ | ✅ | D-Pad / A / B / Start / Select |
+| Sega Master System / Game Gear | [smsplus](https://github.com/ekeeke/smsplus-gx) ¹ | ✅ | D-Pad / A / B / Start / Select |
 | Sega Genesis / Mega Drive | [gwenesis](https://github.com/bzhxx/gwenesis) ¹ | — | Full speed with sound; 6-button pad (A→B, B→A, C→Y); the 68000 clock (Normal / 125%) is in the pause menu |
 | MSX 1 / 2 | [fmsx](https://fms.komkon.org/fMSX/) | — | D-Pad / A / B (fire buttons); Start = F1 (pause in Konami games); Select = on-screen keyboard; Y = fMSX menu |
 | Doom | [prboom](https://prboom.sourceforge.net/) | — | Full speed with audio **and haptic feedback** |
@@ -117,7 +117,7 @@ that removes the frame-rate cap for maximum speed.
 | PICO-8 | [femto8](https://github.com/benbaker76/femto8) | — | `.p8` and `.p8.png` carts; D-Pad, A/Y = O, B/X = X, START = PICO-8 pause menu; save states; cartdata saves to `pico8/cdata/`; see [PICO-8 setup](#pico-8-setup) |
 
 ¹ An [emulator SDK](https://github.com/esp-cpp/emu-sdk) core: one file
-(`nes.core`, `genesis.core`), built apart from the firmware against a versioned API, which runs
+(`nes.core`, `genesis.core`, `gb.core` / `gbc.core`, `sms.core` / `gg.core`), built apart from the firmware against a versioned API, which runs
 on any firmware build with that API's version (see
 [Core files on the SD card](#core-files-on-the-sd-card)).
 
@@ -401,11 +401,13 @@ from the SD card, not the firmware image.
   code calls into the rest of the firmware at that link's addresses, so a
   file only works with the firmware it was built with. Each file's header has
   the firmware's ELF SHA-256 and a CRC-32 of the code.
-- **Emulator-SDK cores:** NES and Genesis are not in the firmware's link at
-  all. Their cores, `components/nes/nofrendo/sdk` and
-  `components/genesis/gwenesis/sdk`, are built against the
+- **Emulator-SDK cores:** NES, Genesis, Game Boy / Color and Master System /
+  Game Gear are not in the firmware's link at all. Their cores (the `sdk/`
+  folders of `components/nes/nofrendo`, `components/genesis/gwenesis`,
+  `components/gbc/gnuboy` and `components/sms/smsplus`) are built against the
   [emulator SDK](https://github.com/esp-cpp/emu-sdk) (`components/emu-sdk`)
-  into one file each, `nes.core` and `genesis.core`, which call the firmware
+  into a file per console: `nes.core`, `genesis.core`, `gb.core`, `gbc.core`,
+  `sms.core` and `gg.core`, which call the firmware
   only through the SDK's versioned API: they run on any firmware with that
   API's version, whatever else changed. When a game starts, the firmware
   reads the file into PSRAM, links its imports and maps it at its own
