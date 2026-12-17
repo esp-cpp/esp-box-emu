@@ -114,10 +114,10 @@ that removes the frame-rate cap for maximum speed.
 | MSX 1 / 2 | [fmsx](https://fms.komkon.org/fMSX/) ¹ | — | D-Pad / A / B (fire buttons); Start = F1 (pause in Konami games); Select = on-screen keyboard; Y = fMSX menu |
 | Doom | [prboom](https://prboom.sourceforge.net/) ¹ | — | Full speed with audio **and haptic feedback** |
 | Dark Forces | [The Force Engine](https://theforceengine.github.io/) (via [BSzili's Amiga port](https://github.com/BSzili/TheForceEngine/tree/amiga)) | — | Software renderer, iMuse sound effects and OPL3 music; see [Dark Forces setup](#dark-forces-setup) |
-| PICO-8 | [femto8](https://github.com/benbaker76/femto8) | — | `.p8` and `.p8.png` carts; D-Pad, A/Y = O, B/X = X, START = PICO-8 pause menu; save states; cartdata saves to `pico8/cdata/`; see [PICO-8 setup](#pico-8-setup) |
+| PICO-8 | [femto8](https://github.com/benbaker76/femto8) ¹ | — | `.p8` and `.p8.png` carts; D-Pad, A/Y = O, B/X = X, START = PICO-8 pause menu; save states; cartdata saves to `pico8/cdata/`; see [PICO-8 setup](#pico-8-setup) |
 
 ¹ An [emulator SDK](https://github.com/esp-cpp/emu-sdk) core: one file
-(`nes.core`, `genesis.core`, `gb.core` / `gbc.core`, `sms.core` / `gg.core`, `msx.core`, `doom.core`), built apart from the firmware against a versioned API, which runs
+(`nes.core`, `genesis.core`, `gb.core` / `gbc.core`, `sms.core` / `gg.core`, `msx.core`, `doom.core`, `pico8.core`), built apart from the firmware against a versioned API, which runs
 on any firmware build with that API's version (see
 [Core files on the SD card](#core-files-on-the-sd-card)).
 
@@ -402,15 +402,16 @@ from the SD card, not the firmware image.
   file only works with the firmware it was built with. Each file's header has
   the firmware's ELF SHA-256 and a CRC-32 of the code.
 - **Emulator-SDK cores:** NES, Genesis, Game Boy / Color, Master System /
-  Game Gear, MSX and Doom are not in the firmware's link at all. Their cores
-  (the `sdk/` folders of `components/nes/nofrendo`, `components/genesis/gwenesis`,
-  `components/gbc/gnuboy`, `components/sms/smsplus`, `components/msx/fmsx`
-  and `components/doom/prboom`) are built against the
+  Game Gear, MSX, Doom and PICO-8 are not in the firmware's link at all. Their
+  cores (the `sdk/` folders of `components/nes/nofrendo`,
+  `components/genesis/gwenesis`, `components/gbc/gnuboy`,
+  `components/sms/smsplus`, `components/msx/fmsx`, `components/doom/prboom`
+  and `components/pico8/femto8`) are built against the
   [emulator SDK](https://github.com/esp-cpp/emu-sdk) (`components/emu-sdk`)
   into a file per console: `nes.core`, `genesis.core`, `gb.core`, `gbc.core`,
-  `sms.core`, `gg.core`, `msx.core` and `doom.core`, which call the firmware
-  only through the SDK's versioned API: they run on any firmware with that
-  API's version, whatever else changed. When a game starts, the firmware
+  `sms.core`, `gg.core`, `msx.core`, `doom.core` and `pico8.core`, which call
+  the firmware only through the SDK's versioned API: they run on any
+  firmware with that API's version, whatever else changed. When a game starts, the firmware
   reads the file into PSRAM, links its imports and maps it at its own
   addresses ([main/sdk_cart.hpp](main/sdk_cart.hpp), [main/sdk_host.cpp](main/sdk_host.cpp));
   a core's hot code and data go to internal RAM while there is room. It

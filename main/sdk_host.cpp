@@ -51,8 +51,8 @@ bool muted() noexcept { return BoxEmu::get().is_muted(); }
 } // namespace audio
 
 namespace input {
-Buttons buttons() noexcept {
-  const GamepadState s = BoxEmu::get().gamepad_state();
+namespace {
+Buttons to_buttons(const GamepadState &s) {
   using B = GamepadState::Button;
   uint32_t b = 0;
   const auto set = [&](B pressed, Button button) {
@@ -72,6 +72,11 @@ Buttons buttons() noexcept {
   set(B::RIGHT, Button::Right);
   return {b};
 }
+} // namespace
+Buttons buttons() noexcept { return to_buttons(BoxEmu::get().gamepad_state()); }
+// (1.4: what was pressed since the last call too, latched where the inputs
+// arrive)
+Buttons buttons_latched() noexcept { return to_buttons(BoxEmu::get().gamepad_state_latched()); }
 // (1.2: the DRV2605's library effects, as Doom plays them)
 void haptic(uint32_t effect) noexcept { BoxEmu::get().play_haptic_effect(static_cast<int>(effect)); }
 } // namespace input

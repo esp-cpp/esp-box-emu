@@ -20,7 +20,7 @@ extern "C" {
 /// runs; a core that is loaded already stays (any other is unloaded first).
 ///
 /// `core` is the overlay member's name:
-/// darkforces or pico8. Returns false for any other name, for a core file
+/// darkforces. Returns false for any other name, for a core file
 /// that is missing, damaged or another build's, or when the PSRAM for the
 /// code cannot be had; core_overlay_error() says why.
 bool core_overlay_load(const char *core);

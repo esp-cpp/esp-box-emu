@@ -13,7 +13,6 @@
 #include "display.hpp"
 
 #include "darkforces_cart.hpp"
-#include "pico8_cart.hpp"
 #include "sdk_cart.hpp"
 #include "sdk_settings.hpp"
 #include "settings.hpp"
@@ -23,8 +22,6 @@ inline const char *overlay_core(Emulator platform) {
   switch (platform) {
   case Emulator::DARK_FORCES:
     return "darkforces";
-  case Emulator::PICO8:
-    return "pico8";
   default:
     return nullptr;
   }
@@ -40,6 +37,7 @@ extern "C" const char emu_sdk_core_size_sms[];
 extern "C" const char emu_sdk_core_size_gg[];
 extern "C" const char emu_sdk_core_size_msx[];
 extern "C" const char emu_sdk_core_size_doom[];
+extern "C" const char emu_sdk_core_size_pico8[];
 
 /// The emulator-SDK core files this firmware ships: {core, file size}. They
 /// go in the shared folder of core files (shared_core_folder()), where the
@@ -65,6 +63,9 @@ inline std::vector<std::pair<std::string, uint32_t>> sdk_core_files() {
 #endif
 #if defined(ENABLE_DOOM)
       {"doom", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_doom))},
+#endif
+#if defined(ENABLE_PICO8)
+      {"pico8", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_pico8))},
 #endif
   };
 }
@@ -164,8 +165,11 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
   }
   // (they read their own files: the 4 MB buffer for game files is the core's
   // scratch block, LaunchInfo::scratch)
-  if (info.platform == Emulator::MSX || info.platform == Emulator::DOOM) {
-    return make_sdk_cart(info.platform == Emulator::MSX ? "msx" : "doom", Cart::Config{
+  if (info.platform == Emulator::MSX || info.platform == Emulator::DOOM || info.platform == Emulator::PICO8) {
+    return make_sdk_cart(info.platform == Emulator::MSX    ? "msx"
+                         : info.platform == Emulator::DOOM ? "doom"
+                                                           : "pico8",
+                         Cart::Config{
         .info = info,
         .copy_romdata = false,
         .display = display,
@@ -186,13 +190,6 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
   switch (info.platform) {
   case Emulator::DARK_FORCES:
     return std::make_unique<DarkForcesCart>(Cart::Config{
-        .info = info,
-        .copy_romdata = false,
-        .display = display,
-        .verbosity = espp::Logger::Verbosity::WARN
-      });
-  case Emulator::PICO8:
-    return std::make_unique<Pico8Cart>(Cart::Config{
         .info = info,
         .copy_romdata = false,
         .display = display,

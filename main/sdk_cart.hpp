@@ -99,6 +99,12 @@ public:
 
   virtual bool run() override {
     core_.run();
+    // (1.4: a game that ended on its own, a PICO-8 cart that ran to its end:
+    // back to the game list)
+    if (emu::sdk::loader::game_ended()) {
+      running_ = false;
+      return false;
+    }
     return Cart::run();
   }
 
