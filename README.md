@@ -113,11 +113,11 @@ that removes the frame-rate cap for maximum speed.
 | Sega Genesis / Mega Drive | [gwenesis](https://github.com/bzhxx/gwenesis) ¹ | — | Full speed with sound; 6-button pad (A→B, B→A, C→Y); the 68000 clock (Normal / 125%) is in the pause menu |
 | MSX 1 / 2 | [fmsx](https://fms.komkon.org/fMSX/) ¹ | — | D-Pad / A / B (fire buttons); Start = F1 (pause in Konami games); Select = on-screen keyboard; Y = fMSX menu |
 | Doom | [prboom](https://prboom.sourceforge.net/) ¹ | — | Full speed with audio **and haptic feedback** |
-| Dark Forces | [The Force Engine](https://theforceengine.github.io/) (via [BSzili's Amiga port](https://github.com/BSzili/TheForceEngine/tree/amiga)) | — | Software renderer, iMuse sound effects and OPL3 music; see [Dark Forces setup](#dark-forces-setup) |
+| Dark Forces | [The Force Engine](https://theforceengine.github.io/) (via [BSzili's Amiga port](https://github.com/BSzili/TheForceEngine/tree/amiga)) ¹ | — | Software renderer, iMuse sound effects and OPL3 music; see [Dark Forces setup](#dark-forces-setup) |
 | PICO-8 | [femto8](https://github.com/benbaker76/femto8) ¹ | — | `.p8` and `.p8.png` carts; D-Pad, A/Y = O, B/X = X, START = PICO-8 pause menu; save states; cartdata saves to `pico8/cdata/`; see [PICO-8 setup](#pico-8-setup) |
 
 ¹ An [emulator SDK](https://github.com/esp-cpp/emu-sdk) core: one file
-(`nes.core`, `genesis.core`, `gb.core` / `gbc.core`, `sms.core` / `gg.core`, `msx.core`, `doom.core`, `pico8.core`), built apart from the firmware against a versioned API, which runs
+(`nes.core`, `genesis.core`, `gb.core` / `gbc.core`, `sms.core` / `gg.core`, `msx.core`, `doom.core`, `pico8.core`, `darkforces.core`), built apart from the firmware against a versioned API, which runs
 on any firmware build with that API's version (see
 [Core files on the SD card](#core-files-on-the-sd-card)).
 
@@ -391,25 +391,26 @@ Replace `PORT` with your board's serial port. To exit the monitor, type
 
 ### Core files on the SD card
 
-Only one game runs at a time, so every emulator core's code is linked at the
-same address, and the one a game needs is loaded into PSRAM when the game
-starts ([components/core_overlay](components/core_overlay)). That code comes
-from the SD card, not the firmware image.
+The emulator cores are not in the firmware image: each is a file on the SD
+card, loaded into PSRAM when a game starts.
 
-- **The files:** after linking, `core_overlay.py image` writes each core's
-  code to `build/cores/<core>.bin`, with a `cores.json` that lists them. The
-  code calls into the rest of the firmware at that link's addresses, so a
-  file only works with the firmware it was built with. Each file's header has
-  the firmware's ELF SHA-256 and a CRC-32 of the code.
+- **The code overlay** ([components/core_overlay](components/core_overlay)):
+  how the firmware's own linked-in cores loaded: every core's code linked at
+  one address, written after linking to `build/cores/<core>.bin`, a file that
+  only works with the firmware it was built with. It has no members now
+  (every core is an emulator-SDK core file, below); `core_overlay.py image`
+  still writes `cores.json`, which lists the core files.
 - **Emulator-SDK cores:** NES, Genesis, Game Boy / Color, Master System /
-  Game Gear, MSX, Doom and PICO-8 are not in the firmware's link at all. Their
-  cores (the `sdk/` folders of `components/nes/nofrendo`,
+  Game Gear, MSX, Doom, PICO-8 and Dark Forces are not in the firmware's link
+  at all. Their cores (the `sdk/` folders of `components/nes/nofrendo`,
   `components/genesis/gwenesis`, `components/gbc/gnuboy`,
-  `components/sms/smsplus`, `components/msx/fmsx`, `components/doom/prboom`
-  and `components/pico8/femto8`) are built against the
+  `components/sms/smsplus`, `components/msx/fmsx`, `components/doom/prboom`,
+  `components/pico8/femto8` and `components/darkforces/TheForceEngine`) are
+  built against the
   [emulator SDK](https://github.com/esp-cpp/emu-sdk) (`components/emu-sdk`)
   into a file per console: `nes.core`, `genesis.core`, `gb.core`, `gbc.core`,
-  `sms.core`, `gg.core`, `msx.core`, `doom.core` and `pico8.core`, which call
+  `sms.core`, `gg.core`, `msx.core`, `doom.core`, `pico8.core` and
+  `darkforces.core`, which call
   the firmware only through the SDK's versioned API: they run on any
   firmware with that API's version, whatever else changed. When a game starts, the firmware
   reads the file into PSRAM, links its imports and maps it at its own

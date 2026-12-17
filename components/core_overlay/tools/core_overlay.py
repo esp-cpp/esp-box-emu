@@ -68,7 +68,7 @@ import zlib
 from array import array
 
 # the overlay's members (src/core_overlay.c has the same)
-CORES = ("darkforces",)
+CORES = ()  # (none now: every game core is an emulator-SDK core file)
 # the core files' header (src/core_overlay.c core_header_t)
 CORE_MAGIC = b"BOXCORE\0"
 CORE_FORMAT = 1

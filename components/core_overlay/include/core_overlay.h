@@ -19,8 +19,8 @@ extern "C" {
 /// code runs (before its cart is made) and only while no other core's code
 /// runs; a core that is loaded already stays (any other is unloaded first).
 ///
-/// `core` is the overlay member's name:
-/// darkforces. Returns false for any other name, for a core file
+/// `core` is the overlay member's name (there are none now: every game
+/// core is an emulator-SDK core file). Returns false for any other name, for a core file
 /// that is missing, damaged or another build's, or when the PSRAM for the
 /// code cannot be had; core_overlay_error() says why.
 bool core_overlay_load(const char *core);
