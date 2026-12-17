@@ -39,19 +39,10 @@ SECTIONS
       *(.core_ovl.darkforces.*)
       . = ALIGN(16);
     }
-    .core_ovl.pico8
-    {
-      _core_ovl_ctors_pico8_start = ABSOLUTE(.);
-      KEEP(*(SORT(.core_ovl_ctors_pico8.*))) KEEP(*(.core_ovl_ctors_pico8))
-      _core_ovl_ctors_pico8_end = ABSOLUTE(.);
-      *(.core_ovl.pico8.*)
-      . = ALIGN(16);
-    }
   } > core_ovl_seg
   _core_ovl_start = ADDR(.core_ovl.darkforces);
   /* after an OVERLAY, . is its start plus its largest member */
   _core_ovl_end = ALIGN(., 16);
 }
 _core_ovl_darkforces_size = SIZEOF(.core_ovl.darkforces);
-_core_ovl_pico8_size = SIZEOF(.core_ovl.pico8);
 ASSERT(_core_ovl_start % 0x10000 == 0, "the core overlay must start on an MMU page")

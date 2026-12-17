@@ -38,8 +38,8 @@ set(DOOM_SDK_CORE ON)
 ### DARK FORCES ###
 set(DARKFORCES_COMPONENTS "darkforces")
 
-### PICO-8 ###
-set(PICO8_COMPONENTS "pico8")
+### PICO-8 (femto8): likewise pico8.core, from components/pico8/femto8/sdk ###
+set(PICO8_SDK_CORE ON)
 
 ### SNES ###
 # set(SNES_COMPONENTS "snes")
@@ -80,8 +80,7 @@ if(DARKFORCES_COMPONENTS)
   add_compile_definitions(ENABLE_DARKFORCES)
 endif()
 
-# if PICO8_COMPONENTS is set, add compile definitions for PICO-8
-if(PICO8_COMPONENTS)
+if(PICO8_SDK_CORE)
   add_compile_definitions(ENABLE_PICO8)
 endif()
 
@@ -89,7 +88,6 @@ endif()
 set(EMULATOR_COMPONENTS
   ${SNES_COMPONENTS}
   ${DARKFORCES_COMPONENTS}
-  ${PICO8_COMPONENTS}
   )
 
 set(
@@ -129,6 +127,9 @@ if(MSX_SDK_CORE)
 endif()
 if(DOOM_SDK_CORE)
   list(APPEND sdk_cores doom ${CMAKE_CURRENT_LIST_DIR}/components/doom/prboom/sdk)
+endif()
+if(PICO8_SDK_CORE)
+  list(APPEND sdk_cores pico8 ${CMAKE_CURRENT_LIST_DIR}/components/pico8/femto8/sdk)
 endif()
 if(sdk_cores)
   include(${CMAKE_CURRENT_LIST_DIR}/components/emu-sdk/cmake/emu_host.cmake)
