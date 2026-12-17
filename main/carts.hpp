@@ -123,7 +123,10 @@ inline std::unique_ptr<Cart> make_sdk_cart(const char *core, const Cart::Config 
   }
   // its settings (the pause menu's rows: sdk_settings.hpp), before the cart
   // makes its menu
-  emu::sdk::core_settings::open(*info, core_settings_path(info->name).c_str());
+  // (1.7: a core's per-game settings are the game's, by its ROM file's name)
+  const std::string rom_path = config.info.rom_path;
+  const std::string game = rom_path.substr(rom_path.rfind('/') + 1);
+  emu::sdk::core_settings::open(*info, core_settings_path(info->name).c_str(), game.c_str());
   carry_over_settings(*info);
   auto cart = std::make_unique<SdkCart>(config, *info);
   if (!cart->started()) {
