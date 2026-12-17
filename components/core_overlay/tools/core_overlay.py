@@ -68,7 +68,7 @@ import zlib
 from array import array
 
 # the overlay's members (src/core_overlay.c has the same)
-CORES = ("msx", "doom", "darkforces", "pico8")
+CORES = ("darkforces", "pico8")
 # the core files' header (src/core_overlay.c core_header_t)
 CORE_MAGIC = b"BOXCORE\0"
 CORE_FORMAT = 1

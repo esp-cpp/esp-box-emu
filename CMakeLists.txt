@@ -29,11 +29,11 @@ set(GBC_SDK_CORE ON)
 ### components/sms/smsplus/sdk ###
 set(SMS_SDK_CORE ON)
 
-### MSX ###
-set(MSX_COMPONENTS "msx")
+### MSX (fMSX): likewise msx.core, from components/msx/fmsx/sdk ###
+set(MSX_SDK_CORE ON)
 
-### DOOM ###
-set(DOOM_COMPONENTS "doom")
+### Doom (PrBoom): likewise doom.core, from components/doom/prboom/sdk ###
+set(DOOM_SDK_CORE ON)
 
 ### DARK FORCES ###
 set(DARKFORCES_COMPONENTS "darkforces")
@@ -63,8 +63,7 @@ if(SNES_COMPONENTS)
   add_compile_definitions(ENABLE_SNES)
 endif()
 
-# if MSX_COMPONENTS is set, add compile definitions for the MSX
-if(MSX_COMPONENTS)
+if(MSX_SDK_CORE)
   add_compile_definitions(ENABLE_MSX)
 endif()
 
@@ -72,8 +71,7 @@ if(GENESIS_SDK_CORE)
   add_compile_definitions(ENABLE_GENESIS)
 endif()
 
-# if DOOM_COMPONENTS is set, add compile definitions for the DOOM
-if(DOOM_COMPONENTS)
+if(DOOM_SDK_CORE)
   add_compile_definitions(ENABLE_DOOM)
 endif()
 
@@ -90,15 +88,13 @@ endif()
 # make the components list for the emulators we want
 set(EMULATOR_COMPONENTS
   ${SNES_COMPONENTS}
-  ${MSX_COMPONENTS}
-  ${DOOM_COMPONENTS}
   ${DARKFORCES_COMPONENTS}
   ${PICO8_COMPONENTS}
   )
 
 set(
   COMPONENTS
-  "main esptool_py esp_lcd esp_psram task format display display_drivers monitor timer ${EMULATOR_COMPONENTS} core_overlay box-emu gui menu settings emulink emu-sdk"
+  "main esptool_py esp_lcd esp_psram task format display display_drivers monitor timer ${EMULATOR_COMPONENTS} core_overlay box-emu shared_memory gui menu settings emulink emu-sdk"
   CACHE STRING
   "List of components to include"
   FORCE
@@ -127,6 +123,12 @@ if(GBC_SDK_CORE)
 endif()
 if(SMS_SDK_CORE)
   list(APPEND sdk_cores sms,gg ${CMAKE_CURRENT_LIST_DIR}/components/sms/smsplus/sdk)
+endif()
+if(MSX_SDK_CORE)
+  list(APPEND sdk_cores msx ${CMAKE_CURRENT_LIST_DIR}/components/msx/fmsx/sdk)
+endif()
+if(DOOM_SDK_CORE)
+  list(APPEND sdk_cores doom ${CMAKE_CURRENT_LIST_DIR}/components/doom/prboom/sdk)
 endif()
 if(sdk_cores)
   include(${CMAKE_CURRENT_LIST_DIR}/components/emu-sdk/cmake/emu_host.cmake)

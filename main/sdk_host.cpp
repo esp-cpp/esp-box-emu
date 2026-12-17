@@ -72,6 +72,8 @@ Buttons buttons() noexcept {
   set(B::RIGHT, Button::Right);
   return {b};
 }
+// (1.2: the DRV2605's library effects, as Doom plays them)
+void haptic(uint32_t effect) noexcept { BoxEmu::get().play_haptic_effect(static_cast<int>(effect)); }
 } // namespace input
 
 

@@ -27,11 +27,17 @@ public:
       , core_(*info.core) {
     handle_video_setting();
     const std::string rom = get_rom_filename();
+    // (the buffer for game files: the game, or the core's scratch block when
+    // the firmware did not read the game)
+    auto &box = BoxEmu::get();
+    reads_own_files_ = !romdata_;
     const emu::sdk::LaunchInfo game{
         .size = sizeof(emu::sdk::LaunchInfo),
         .rom_path = rom.c_str(),
         .rom_data = romdata_,
         .rom_size = static_cast<uint32_t>(rom_size_bytes_),
+        .scratch = reads_own_files_ ? box.romdata() : nullptr,
+        .scratch_size = reads_own_files_ && box.romdata() ? static_cast<uint32_t>(box.romdata_size()) : 0,
     };
     g_sdk_core_frames.store(0, std::memory_order_relaxed);
     status_ = core_.start(game);
@@ -102,6 +108,13 @@ protected:
     core_.paused(true);
   }
 
+  // (a core that reads its own files reads them from the game's folder)
+  bool uses_rom_folder() const override { return reads_own_files_; }
+
+  // a screenshot reads the frame: a core with its own tasks pauses them, as
+  // for the pause menu
+  void capture_hold(bool hold) override { core_.paused(hold); }
+
   virtual void post_menu() override {
     Cart::post_menu();
     // the player changed the core's settings (a 1.1 core has the call)
@@ -146,4 +159,5 @@ protected:
   const emu::sdk::CoreInfo &info_;
   emu::sdk::Core &core_;
   emu::sdk::Status status_{emu::sdk::Status::Error};
+  bool reads_own_files_{false};
 };
