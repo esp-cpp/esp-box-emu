@@ -27,22 +27,9 @@ MEMORY
   core_ovl_seg (RX) : org = 0x43800000, len = 0x800000
 }
 
-SECTIONS
-{
-  OVERLAY : NOCROSSREFS
-  {
-    .core_ovl.darkforces
-    {
-      _core_ovl_ctors_darkforces_start = ABSOLUTE(.);
-      KEEP(*(SORT(.core_ovl_ctors_darkforces.*))) KEEP(*(.core_ovl_ctors_darkforces))
-      _core_ovl_ctors_darkforces_end = ABSOLUTE(.);
-      *(.core_ovl.darkforces.*)
-      . = ALIGN(16);
-    }
-  } > core_ovl_seg
-  _core_ovl_start = ADDR(.core_ovl.darkforces);
-  /* after an OVERLAY, . is its start plus its largest member */
-  _core_ovl_end = ALIGN(., 16);
-}
-_core_ovl_darkforces_size = SIZEOF(.core_ovl.darkforces);
+/* (no members now: every game core is an emulator-SDK core file. The range
+ * stays defined for the code and tools that map it; a member goes back as an
+ * OVERLAY of .core_ovl.<core> sections here, see git history) */
+_core_ovl_start = ORIGIN(core_ovl_seg);
+_core_ovl_end = _core_ovl_start;
 ASSERT(_core_ovl_start % 0x10000 == 0, "the core overlay must start on an MMU page")

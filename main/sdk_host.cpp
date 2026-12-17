@@ -31,7 +31,11 @@ uint8_t *frame_buffer(uint32_t index) noexcept {
   auto &box = BoxEmu::get();
   return index == 0 ? box.frame_buffer0() : index == 1 ? box.frame_buffer1() : nullptr;
 }
+// (the core's frame: touch() maps fingers into it)
+static std::atomic<uint32_t> s_frame_width{320}, s_frame_height{240};
 void native_size(uint32_t width, uint32_t height, int32_t pitch) noexcept {
+  s_frame_width = width;
+  s_frame_height = height;
   BoxEmu::get().native_size(width, height, pitch);
 }
 void palette(const uint16_t *rgb565, uint32_t count) noexcept { BoxEmu::get().palette(rgb565, count); }
@@ -77,6 +81,20 @@ Buttons buttons() noexcept { return to_buttons(BoxEmu::get().gamepad_state()); }
 // (1.4: what was pressed since the last call too, latched where the inputs
 // arrive)
 Buttons buttons_latched() noexcept { return to_buttons(BoxEmu::get().gamepad_state_latched()); }
+// (1.5: a finger as a pointer, in the core's frame; the box has no touch
+// gamepad, so nothing to skip or turn off)
+Touch touch(bool skip_gamepad) noexcept {
+  auto &box = BoxEmu::get();
+  const auto finger = box.touch_pointer(skip_gamepad);
+  if (finger.fingers == 0) {
+    return {};
+  }
+  const auto [x, y] = box.screen_to_frame(finger.x, finger.y, static_cast<int>(video::s_frame_width.load()),
+                                          static_cast<int>(video::s_frame_height.load()));
+  return {finger.fingers, 0, static_cast<int16_t>(x), static_cast<int16_t>(y)};
+}
+Buttons touch_buttons() noexcept { return {0}; }
+void touch_pointer_only(bool) noexcept {}
 // (1.2: the DRV2605's library effects, as Doom plays them)
 void haptic(uint32_t effect) noexcept { BoxEmu::get().play_haptic_effect(static_cast<int>(effect)); }
 } // namespace input

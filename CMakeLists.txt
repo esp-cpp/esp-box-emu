@@ -36,7 +36,7 @@ set(MSX_SDK_CORE ON)
 set(DOOM_SDK_CORE ON)
 
 ### DARK FORCES ###
-set(DARKFORCES_COMPONENTS "darkforces")
+set(DARKFORCES_SDK_CORE ON)
 
 ### PICO-8 (femto8): likewise pico8.core, from components/pico8/femto8/sdk ###
 set(PICO8_SDK_CORE ON)
@@ -75,8 +75,7 @@ if(DOOM_SDK_CORE)
   add_compile_definitions(ENABLE_DOOM)
 endif()
 
-# if DARKFORCES_COMPONENTS is set, add compile definitions for DARK FORCES
-if(DARKFORCES_COMPONENTS)
+if(DARKFORCES_SDK_CORE)
   add_compile_definitions(ENABLE_DARKFORCES)
 endif()
 
@@ -87,7 +86,6 @@ endif()
 # make the components list for the emulators we want
 set(EMULATOR_COMPONENTS
   ${SNES_COMPONENTS}
-  ${DARKFORCES_COMPONENTS}
   )
 
 set(
@@ -130,6 +128,9 @@ if(DOOM_SDK_CORE)
 endif()
 if(PICO8_SDK_CORE)
   list(APPEND sdk_cores pico8 ${CMAKE_CURRENT_LIST_DIR}/components/pico8/femto8/sdk)
+endif()
+if(DARKFORCES_SDK_CORE)
+  list(APPEND sdk_cores darkforces ${CMAKE_CURRENT_LIST_DIR}/components/darkforces/TheForceEngine/sdk)
 endif()
 if(sdk_cores)
   include(${CMAKE_CURRENT_LIST_DIR}/components/emu-sdk/cmake/emu_host.cmake)

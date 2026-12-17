@@ -50,7 +50,6 @@ extern uint8_t _core_ovl_start[], _core_ovl_end[];
 #define CORE_OVL_SYMBOLS(name)                                                                                        \
   extern const char _core_ovl_##name##_size[];                                                                         \
   extern const ctor_fn _core_ovl_ctors_##name##_start[], _core_ovl_ctors_##name##_end[];
-CORE_OVL_SYMBOLS(darkforces)
 
 typedef struct {
   const char *name;
@@ -63,9 +62,11 @@ typedef struct {
 
 // (tools/core_overlay.py CORES)
 static const member_t s_members[] = {
-    CORE_OVL_MEMBER(darkforces),
+    // (none now: every game core is an emulator-SDK core file)
 };
 #define NUM_MEMBERS (int)(sizeof(s_members) / sizeof(s_members[0]))
+// (bounds-checked: with no members every use folds away)
+static const char *member_name(int i) { return i >= 0 && i < NUM_MEMBERS ? s_members[i].name : ""; }
 
 static int s_loaded = -1;
 static uint8_t *s_data;  // the PSRAM block (data-bus view)
@@ -359,7 +360,7 @@ void core_overlay_unload(void) {
     esp_cache_msync(s_code, s_mapped, ESP_CACHE_MSYNC_FLAG_DIR_M2C | ESP_CACHE_MSYNC_FLAG_TYPE_INST);
     map_window((uint32_t)(uintptr_t)s_code, 0, s_mapped, false);
     heap_caps_free(s_data);
-    ESP_LOGI(TAG, "%s: unloaded (%u KB of PSRAM freed)", s_members[s_loaded].name, (unsigned)(s_mapped / 1024));
+    ESP_LOGI(TAG, "%s: unloaded (%u KB of PSRAM freed)", member_name(s_loaded), (unsigned)(s_mapped / 1024));
   }
   s_code = NULL;
   s_data = NULL;
@@ -367,7 +368,7 @@ void core_overlay_unload(void) {
   s_loaded = -1;
 }
 
-const char *core_overlay_loaded(void) { return s_loaded >= 0 ? s_members[s_loaded].name : ""; }
+const char *core_overlay_loaded(void) { return member_name(s_loaded); }
 
 const char *core_overlay_error(void) { return s_error; }
 
