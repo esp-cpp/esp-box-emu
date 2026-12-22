@@ -1,11 +1,14 @@
 #include "gui.hpp"
 
 #include "emu-ui/saves.hpp"
+#include "emu-ui/widgets.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <esp_app_desc.h>
+#include <esp_timer.h>
 
 #include "battery_info.hpp"
 #include "events.hpp"
@@ -49,7 +52,7 @@ Gui::Gui(const Config &config)
         .on_play =
             [this](size_t i) {
               focused_rom_ = i;
-              ready_to_play_ = true;
+              if (!update_active_) ready_to_play_ = true; // (no game during a firmware update)
             },
         .on_select = [this](size_t i) { focused_rom_ = i; },
         .settings = settings_rows(),
@@ -106,6 +109,7 @@ void Gui::show_notice(const std::string &text) {
 void Gui::update() {
   if (paused_) return;
   std::lock_guard<std::recursive_mutex> lk(mutex_);
+  apply_update_view();
   // follow a USB drive hand-over made elsewhere (the USB link's test control)
   const bool on = BoxEmu::get().is_usb_enabled();
   if (on != usb_drive_shown_) {
@@ -117,7 +121,7 @@ void Gui::update() {
   // X opens (or closes) the console picker: the keypad input has no key for
   // it (not the latched state, the keypad reads that)
   const bool x = BoxEmu::get().gamepad_state().x;
-  if (x && !x_down_) launcher_->press(LV_KEY_HOME);
+  if (x && !x_down_ && !update_screen_) launcher_->press(LV_KEY_HOME);
   x_down_ = x;
   lv_task_handler();
 }
@@ -151,6 +155,118 @@ void Gui::set_haptic_waveform(int new_waveform) {
   if (set_waveform_) set_waveform_(new_waveform);
   AppSettings::get().modify([new_waveform](Settings &s) { s.haptic_waveform = new_waveform; });
   if (launcher_) launcher_->refresh_settings();
+}
+
+// ---------------------------------------------------------------- update --
+// The update screen: a layer over the launcher (LVGL's top layer), which
+// takes the taps; the keypad (the buttons) is off while it is up.
+
+void Gui::show_update(const UpdateView &view) {
+  std::lock_guard<std::mutex> lk(update_mutex_);
+  update_next_ = view;
+  update_hide_ = false;
+  update_active_ = true;
+  update_drawn_ = false;
+}
+
+void Gui::hide_update() {
+  std::lock_guard<std::mutex> lk(update_mutex_);
+  update_next_.reset();
+  update_hide_ = true;
+}
+
+void Gui::apply_update_view() {
+  std::optional<UpdateView> next;
+  bool hide = false;
+  {
+    std::lock_guard<std::mutex> lk(update_mutex_);
+    next.swap(update_next_);
+    hide = std::exchange(update_hide_, false);
+  }
+  const int64_t now = esp_timer_get_time();
+  if (next) {
+    update_view_ = std::move(*next);
+    update_since_us_ = now;
+    draw_update_view();
+    return;
+  }
+  if (hide) {
+    close_update_view();
+    return;
+  }
+  if (!update_screen_) return;
+  const int64_t age_us = now - update_since_us_;
+  if (update_view_.failed && age_us > 10'000'000) {
+    close_update_view();
+  } else if (!update_view_.failed && update_view_.timeout_s && age_us > update_view_.timeout_s * 1'000'000LL) {
+    update_view_ = {.title = "Update stopped",
+                    .status = "Nothing came from the PC for a while.",
+                    .detail = "The firmware was not changed. Send the update again.",
+                    .failed = true};
+    update_since_us_ = now;
+    draw_update_view();
+  }
+}
+
+void Gui::draw_update_view() {
+  using namespace emu_ui;
+  const auto m = Metrics::compact_320x240();
+  if (!update_screen_) {
+    update_screen_ = box_create(lv_layer_top());
+    lv_obj_set_size(update_screen_, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(update_screen_, rgb(color::background), 0);
+    lv_obj_set_style_bg_opa(update_screen_, LV_OPA_COVER, 0);
+    lv_obj_set_clickable(update_screen_, true); // (the launcher under it gets no taps)
+    lv_obj_set_style_pad_all(update_screen_, m.pad, 0);
+    lv_obj_set_flex_flow(update_screen_, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(update_screen_, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(update_screen_, m.gap, 0);
+    update_title_ = label_create(update_screen_, m.font_title, color::text);
+    update_status_ = label_create(update_screen_, m.font_body, color::text);
+    lv_obj_set_width(update_status_, lv_pct(100));
+    lv_label_set_long_mode(update_status_, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(update_status_, LV_TEXT_ALIGN_CENTER, 0);
+    update_bar_ = lv_bar_create(update_screen_);
+    lv_obj_set_size(update_bar_, m.width * 2 / 3, 10);
+    lv_obj_set_style_radius(update_bar_, 5, LV_PART_MAIN);
+    lv_obj_set_style_radius(update_bar_, 5, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(update_bar_, rgb(color::surface_high), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(update_bar_, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(update_bar_, rgb(0x4C9AFF), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(update_bar_, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_bar_set_range(update_bar_, 0, 100);
+    update_detail_ = label_create(update_screen_, m.font_small, color::text_dim);
+    lv_obj_set_width(update_detail_, lv_pct(100));
+    lv_label_set_long_mode(update_detail_, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(update_detail_, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_add_event_cb(update_screen_, [](lv_event_t *e) {
+      auto *self = static_cast<Gui *>(lv_event_get_user_data(e));
+      if (self->update_view_.failed) self->close_update_view();
+    }, LV_EVENT_CLICKED, this);
+    if (auto keypad = BoxEmu::get().keypad()) lv_indev_enable(keypad->get_input_device(), false);
+  }
+  const auto &v = update_view_;
+  lv_label_set_text(update_title_, v.title.c_str());
+  lv_obj_set_style_text_color(update_title_, rgb(v.failed ? color::danger : color::text), 0);
+  lv_label_set_text(update_status_, v.status.c_str());
+  lv_obj_set_hidden(update_bar_, v.percent < 0);
+  if (v.percent >= 0) lv_bar_set_value(update_bar_, std::clamp(v.percent, 0, 100), LV_ANIM_OFF);
+  lv_label_set_text(update_detail_, v.detail.c_str());
+  // on the panel now (LVGL waits for its transfers): a restart into the
+  // updater waits for it
+  lv_refr_now(nullptr);
+  update_drawn_ = true;
+}
+
+void Gui::close_update_view() {
+  if (update_screen_) {
+    lv_obj_delete(update_screen_);
+    update_screen_ = update_title_ = update_status_ = update_bar_ = update_detail_ = nullptr;
+    if (auto keypad = BoxEmu::get().keypad()) lv_indev_enable(keypad->get_input_device(), true);
+  }
+  update_drawn_ = false;
+  std::lock_guard<std::mutex> lk(update_mutex_);
+  if (!update_next_) update_active_ = false;
 }
 
 std::vector<emu_ui::Row> Gui::settings_rows() {
