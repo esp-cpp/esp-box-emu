@@ -7,7 +7,9 @@
 //
 // Booted with no update to take (e.g. ENTER_UPDATER and then nothing), it
 // boots the emulator again after kIdleTimeout. If the emulator image is not
-// usable (a failed update, or one that rolled back here) it waits for one.
+// usable (a failed update, or one that rolled back here) it waits for one;
+// so it does after an update started (its slot is partly written), saying
+// so once nothing comes for kStallTimeout.
 //
 // The box's screen says what it is doing (screen.hpp: no LVGL here): waiting
 // for the image, its progress, the check, and what failed.
@@ -38,6 +40,9 @@
 using namespace std::chrono_literals;
 
 static constexpr auto kIdleTimeout = 90s;
+/// an update that started and then had nothing from the PC for this long
+/// stopped (its host gone): the screen says so (the wait goes on)
+static constexpr auto kStallTimeout = 30s;
 
 // Before a reboot into the ROM download mode: the S3's one internal USB PHY
 // is muxed to the OTG controller (TinyUSB) by an RTC-domain register that
@@ -109,16 +114,18 @@ public:
     const size_t written = ota_.bytes_written(), total = ota_.image_size();
     switch (type) {
     case T::Begin:
+      stale_abort_ = false;
       if (ok_) {
         shown_percent_ = -1;
         show_progress(written, total);
-      } else if (code_ != static_cast<uint32_t>(std::errc::device_or_resource_busy)) {
-        // (busy: a session an earlier host left; it aborts and begins again)
+      } else if (code_ == static_cast<uint32_t>(std::errc::device_or_resource_busy)) {
+        // a session an earlier host left: it aborts that and begins again
+        stale_abort_ = true;
+      } else {
         failed(error_);
       }
       break;
     case T::Data:
-      last_data_us_ = esp_timer_get_time();
       if (ok_) show_progress(written, total);
       else if (had_session) failed(error_);
       break;
@@ -130,9 +137,10 @@ public:
       }
       break;
     case T::Abort:
-      // a transfer its host stopped (else a session an earlier host left,
-      // cleared before a new BEGIN)
-      if (had_session && esp_timer_get_time() - last_data_us_ < 10'000'000) failed("The update was cancelled.");
+      // an update its host stopped, from BEGIN on (not the cleanup of a
+      // session an earlier host left, before a new BEGIN)
+      if (had_session && !stale_abort_) failed("The update was cancelled.");
+      stale_abort_ = false;
       break;
     default:
       break;
@@ -183,7 +191,7 @@ protected:
   std::string error_;
   bool finished_{false};
   int shown_percent_{-1};
-  int64_t last_data_us_{0};
+  bool stale_abort_{false}; ///< a BEGIN met a session an earlier host left: its ABORT is the cleanup
 };
 
 extern "C" void app_main(void) {
@@ -257,10 +265,27 @@ extern "C" void app_main(void) {
   }
   logger.info("waiting for an emulator image (espp OTA on the vendor interface)");
 
+  bool stall_shown = false;
   while (true) {
     std::this_thread::sleep_for(1s);
-    // nothing asked of us: back to the emulator, if it can boot
     const auto idle = std::chrono::microseconds(esp_timer_get_time() - last_rx_us);
+    // an update its host left (killed, unplugged): the emulator's slot is
+    // partly written, so it cannot start; say so and wait for the update
+    // again (it begins anew: the session left is aborted then)
+    if (idle > kStallTimeout && ota.session_active()) {
+      if (!stall_shown) {
+        logger.warn("the update stopped: nothing from the PC for {} s", kStallTimeout.count());
+        screen.show({.title = "Update stopped",
+                     .status = "Nothing came from the PC for a while.",
+                     .detail = "Send the update again (emulink ota, or the web console): the emulator was partly "
+                               "overwritten and cannot start until then.",
+                     .failed = true});
+        stall_shown = true;
+      }
+    } else if (idle < kStallTimeout) {
+      stall_shown = false;
+    }
+    // nothing asked of us: back to the emulator, if it can boot
     if (!busy && idle > kIdleTimeout && emulator_bootable()) {
       // (a slot whose header reads fine can still fail the full image check:
       // then stay here, where an update can still fix it)

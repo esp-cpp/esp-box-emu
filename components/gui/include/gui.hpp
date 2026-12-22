@@ -82,6 +82,9 @@ public:
   /// The update screen as last shown is on the panel (false while a new view
   /// waits for the GUI's task, or the launcher is paused for a game)
   bool update_shown() const { return update_drawn_; }
+  /// An update screen is up or on its way (an update's, or its result's):
+  /// no game starts meanwhile (Play, and the USB link's LAUNCH)
+  bool update_active() const { return update_active_; }
 
   int get_haptic_waveform() const { return haptic_waveform_; }
   /// 1..123 (wraps); saved in AppSettings

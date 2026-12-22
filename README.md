@@ -393,9 +393,10 @@ it keeps this updater instead of a second emulator slot, unlike tab5-emu.
 On the screen: the emulator says it is restarting into the updater (a
 running game is quit for it), and the updater shows what it is doing (no
 LVGL there: `updater/main/screen.cpp` draws to the panel itself, in the
-launcher's font): waiting for the firmware, its progress, the check, and what
-failed. The backlight goes off at the reset and comes back with the
-updater's first picture.
+launcher's font): waiting for the firmware, its progress, the check, what
+failed, and an update that stopped coming (its host gone: the updater waits
+for it again, since the emulator's slot is partly written). The backlight
+goes off at the reset and comes back with the updater's first picture.
 
 Replace `PORT` with your board's serial port. To exit the monitor, type
 `Ctrl-]`.

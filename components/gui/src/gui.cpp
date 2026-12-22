@@ -86,6 +86,14 @@ void Gui::pause() {
   task_.stop();
   // wait out a timer callback already in lv_task_handler() (stop() does not)
   std::lock_guard<std::recursive_mutex> lk(mutex_);
+  // a game starts: no update screen stays over it (or its pause menu, which
+  // draws on the same LVGL)
+  {
+    std::lock_guard<std::mutex> ulk(update_mutex_);
+    update_next_.reset();
+    update_hide_ = false;
+  }
+  close_update_view();
 }
 
 void Gui::resume() {
