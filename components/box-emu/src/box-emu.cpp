@@ -918,20 +918,30 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
   const int _x_offset = x_offset();
   const int _y_offset = y_offset();
   const uint16_t* _palette = palette();
-  // special case: if _frame_ptr is null, then we ignore all palette, scaling,
-  // etc. and simply fill the screen with 0
-  if (_frame_ptr == nullptr) {
+  // the whole panel to 0, wherever the picture is
+  auto clear_panel = [&]() {
     for (int y=0; y<lcd_height(); y+= num_lines_to_write) {
       Pixel* _buf = (Pixel*)((uint32_t)vram0 * (vram_index ^ 0x01) + (uint32_t)vram1 * vram_index);
       vram_index = vram_index ^ 0x01;
       int num_lines = std::min<int>(num_lines_to_write, lcd_height()-y);
       // memset the buffer to 0
       memset(_buf, 0, lcd_width() * num_lines * sizeof(Pixel));
-      box.write_lcd_frame(0, y + _y_offset, lcd_width(), num_lines, reinterpret_cast<uint8_t*>(&_buf[0]));
+      box.write_lcd_frame(0, y, lcd_width(), num_lines, reinterpret_cast<uint8_t*>(&_buf[0]));
     }
-
-    // now return
+  };
+  // special case: if _frame_ptr is null, then we ignore all palette, scaling,
+  // etc. and simply fill the screen with 0
+  if (_frame_ptr == nullptr) {
+    clear_panel();
     return false;
+  }
+  // a picture of another size or place than the last one's: what that one drew
+  // around it goes (here, not where the size is set: a frame of the old size
+  // may still be on its way then)
+  if (const PictureBox picture{_x_offset, _y_offset, static_cast<int>(display_width_), static_cast<int>(display_height_)};
+      picture != drawn_box_) {
+    clear_panel();
+    drawn_box_ = picture;
   }
 
   if (is_native()) {
@@ -987,12 +997,12 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
   } else {
     // we are scaling the screen (and possibly using a custom palette)
     // if we don't have a custom palette, we just need to scale/fill the frame
-    [[maybe_unused]] float y_scale = (float)display_height_/native_height_;
-    float x_scale = (float)display_width_/native_width_;
     float inv_x_scale = (float)native_width_/display_width_;
     float inv_y_scale = (float)native_height_/display_height_;
-    int max_y = Bsp::lcd_height();
-    int max_x = std::clamp<int>(x_scale * native_width_, 0, Bsp::lcd_width());
+    // (the picture's rows only, below its top bar: past them are no more of the
+    // frame's)
+    const int max_y = display_height_;
+    const int max_x = display_width_;
     if (has_palette()) {
       for (int y=0; y<max_y; y+=num_lines_to_write) {
         // each iteration of the loop, we swap the vram index so that we can
@@ -1015,8 +1025,11 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
             _buf[dst_index] = _palette[_frame[src_index] % palette_size_];
             _buf[dst_index + 1] = _palette[_frame[src_index + 1] % palette_size_];
           }
+          if (max_x & 1) { // (an odd width's last pixel)
+            _buf[i*max_x + max_x - 1] = _palette[_frame[source_y*native_pitch_ + native_width_ - 1] % palette_size_];
+          }
         }
-        box.write_lcd_frame(0 + _x_offset, y, max_x, i, reinterpret_cast<uint8_t*>(&_buf[0]));
+        box.write_lcd_frame(_x_offset, y + _y_offset, max_x, i, reinterpret_cast<uint8_t*>(&_buf[0]));
       }
     } else {
       // no palette
@@ -1041,8 +1054,11 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
             _buf[dst_index] = _frame[src_index];
             _buf[dst_index + 1] = _frame[src_index + 1];
           }
+          if (max_x & 1) { // (an odd width's last pixel)
+            _buf[i*max_x + max_x - 1] = _frame[source_y*native_pitch_ + native_width_ - 1];
+          }
         }
-        box.write_lcd_frame(0 + _x_offset, y, max_x, i, reinterpret_cast<uint8_t*>(&_buf[0]));
+        box.write_lcd_frame(_x_offset, y + _y_offset, max_x, i, reinterpret_cast<uint8_t*>(&_buf[0]));
       }
     }
   }

@@ -2,6 +2,7 @@
 
 #include <sdkconfig.h>
 
+#include <array>
 #include <functional>
 #include <mutex>
 #include <span>
@@ -492,6 +493,11 @@ protected:
   std::atomic<bool> unlocked_{false};
   std::atomic<uint32_t> frames_blitted_{0};
   std::atomic<uint32_t> blit_cycles_{0};
+
+  /// where the last frame was drawn: x, y, width, height (the video task's;
+  /// another one clears the panel first)
+  using PictureBox = std::array<int, 4>;
+  PictureBox drawn_box_{};
 
   size_t display_width_{Bsp::lcd_width()};
   size_t display_height_{Bsp::lcd_height()};
