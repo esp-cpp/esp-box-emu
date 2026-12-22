@@ -17,8 +17,9 @@ name: Web console (GitHub Pages)
 # reports). A page cannot fetch a CI artifact itself (that takes a token), so
 # the images are published here.
 #
-# Runs when the console changes, by hand, and after each successful "Build
-# and Package Main" of a push to main (so the published firmware follows main).
+# Runs when the console changes, by hand, and after each "Build and Package
+# Main" of a push to main whose firmware was built (so the published firmware
+# follows main; the desktop programmers' packaging may fail or get no runner).
 #
 # Needs Settings -> Pages -> Source: GitHub Actions.
 on:
@@ -45,11 +46,10 @@ concurrency:
 
 jobs:
   deploy:
-    # after a build: only a successful one, of a push to main
+    # after a build: only one of a push to main
     if: >-
       github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push')
+      github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -73,9 +73,14 @@ jobs:
           rm -rf site/test
           fw=site/firmware/latest
           mkdir -p "$fw"
-          if [ -z "${RUN_ID:-}" ]; then
-            RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow package_main.yml --branch main --event push \
-                       --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          # the latest run whose "build" job made the firmware (this one, or an earlier one)
+          built() { [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs" --jq '.jobs[] | select(.name == "build") | .conclusion')" = success ]; }
+          if [ -z "${RUN_ID:-}" ] || ! built "$RUN_ID"; then
+            RUN_ID=
+            for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow package_main.yml --branch main --event push \
+                          --status completed --limit 10 --json databaseId --jq '.[].databaseId'); do
+              if built "$id"; then RUN_ID=$id; break; fi
+            done
           fi
           if [ -z "$RUN_ID" ] || ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name firmware-binaries --dir artifact; then
             echo "No main build to publish: the console goes out without firmware"

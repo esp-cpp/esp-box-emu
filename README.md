@@ -406,10 +406,10 @@ back to the slot it was updated from.
   that boots, whichever one was running.
 
 **Boxes from before the two slots** have one 12 MB emulator slot and a small
-updater app (`updater/`) in `ota_1`, which updates rebooted into. A partition
-table only changes with a full flash over the USB port's download mode: one
-`idf.py flash`, or the web console's **Full flash**. NVS and the SD card are
-left alone. Until then such a box keeps updating through its updater: the new
+updater app (`updater/`) in `ota_1`, which updates rebooted into (v1.x had a
+single slot and no updates over USB). A partition table only changes with a
+full flash over the USB port's download mode: one `idf.py flash`, or the web
+console's **Full flash**. NVS and the SD card are left alone. Until then a box with the updater keeps updating through it: the new
 firmware sees that `ota_1` can't hold it, and the hosts restart it into the
 updater as before.
 

@@ -64,7 +64,8 @@ public:
   void show_notice(const std::string &text);
 
   /// A firmware update's screen, over everything (main.cpp passes the USB
-  /// link's progress on: on the box, the restart into the updater app).
+  /// link's progress on; on a box with the older partition table, the restart
+  /// into its updater app).
   /// While it is up, Play and the buttons do nothing. Any task may call
   /// these: the GUI's task draws it.
   struct UpdateView {

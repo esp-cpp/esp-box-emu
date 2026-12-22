@@ -100,7 +100,8 @@ extern "C" void app_main(void) {
   // the composite USB device on the USB-C port: the console moves to its CDC
   // port, the link services get its vendor interface, the uSD card its drive
   // function (the card stays ours until handed over)
-  if (!emu.initialize_usb_device()) {
+  const bool usb_up = emu.initialize_usb_device();
+  if (!usb_up) {
     logger.warn("USB composite device not available (console stays on USB-Serial-JTAG)");
   }
 
@@ -197,7 +198,8 @@ extern "C" void app_main(void) {
   }
   // up and running: an update that got this far is good (else the bootloader
   // rolls back to the previous firmware on the next reset)
-  DevLink::mark_app_valid();
+  // (not without USB: no other update could come in to fix that)
+  if (usb_up) DevLink::mark_app_valid();
 
   {
     // (the GUI's LVGL task is already running: this sets a label)
