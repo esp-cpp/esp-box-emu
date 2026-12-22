@@ -7,12 +7,20 @@
 //
 // Booted with no update to take (e.g. ENTER_UPDATER and then nothing), it
 // boots the emulator again after kIdleTimeout. If the emulator image is not
-// usable (a failed update, or one that rolled back here) it waits for one.
+// usable (a failed update, or one that rolled back here) it waits for one;
+// so it does after an update started (its slot is partly written), saying
+// so once nothing comes for kStallTimeout.
+//
+// The box's screen says what it is doing (screen.hpp: no LVGL here): waiting
+// for the image, its progress, the check, and what failed.
 #include <atomic>
 #include <chrono>
+#include <mutex>
+#include <string>
 #include <thread>
 
 #include <esp_app_desc.h>
+#include <esp_image_format.h>
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
 #include <esp_system.h>
@@ -28,9 +36,14 @@
 #include "system_service.hpp"
 #include "usb_device.hpp"
 
+#include "screen.hpp"
+
 using namespace std::chrono_literals;
 
 static constexpr auto kIdleTimeout = 90s;
+/// an update that started and then had nothing from the PC for this long
+/// stopped (its host gone): the screen says so (the wait goes on)
+static constexpr auto kStallTimeout = 30s;
 
 // Before a reboot into the ROM download mode: the S3's one internal USB PHY
 // is muxed to the OTG controller (TinyUSB) by an RTC-domain register that
@@ -61,11 +74,174 @@ static bool emulator_bootable() {
   return true;
 }
 
+// The same, with the whole image checked (as the boot does): an update that
+// stopped part way can leave a header that reads fine.
+static bool emulator_startable() {
+  if (!emulator_bootable()) return false;
+  const auto *p = emulator_partition();
+  const esp_partition_pos_t pos = {.offset = p->address, .size = p->size};
+  esp_image_metadata_t metadata = {};
+  return esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &pos, &metadata) == ESP_OK;
+}
+
+static constexpr const char *kTitle = "Updating firmware";
+static constexpr const char *kKeep = "Keep the box connected to the PC: it restarts into the new firmware when done.";
+
+// The OTA service with its progress on the screen. Its requests run with the
+// screen's lock held (no drawing while the flash is written), and what each
+// one did is read from its reply.
+class ShownOta {
+public:
+  ShownOta(espp::Ota &ota, Screen &screen, std::function<void(std::span<const uint8_t>)> send)
+      : ota_(ota)
+      , screen_(screen)
+      , send_(std::move(send))
+      , service_(ota, {.send = [this](std::span<const uint8_t> frame) { on_reply(frame); },
+                       .restart_delay = std::chrono::milliseconds(1000),
+                       .on_update_finished = [this] { finished_ = true; },
+                       .log_level = espp::Logger::Verbosity::INFO}) {}
+
+  uint8_t module_id() const { return service_.module_id(); }
+  espp::DispatcherModuleInfo module_info() const { return service_.module_info(); }
+
+  void handle(const espp::stream_frame::Frame &frame) {
+    if (frame.module != module_id() || frame.is_reply()) return;
+    using T = espp::OtaService::MessageType;
+    const auto type = static_cast<T>(frame.type);
+    const bool had_session = ota_.session_active();
+    if (restarting_ && (type == T::Begin || type == T::Data || type == T::Finish || type == T::MarkValid ||
+                        type == T::MarkInvalid)) {
+      // the slot a BEGIN would erase is the one that boots now
+      send_(espp::detail::ota_stream::make_error(static_cast<uint32_t>(std::errc::operation_not_permitted),
+                                                 "refused: the box is about to restart into its new firmware",
+                                                 module_id()));
+      return;
+    }
+    if (type == T::Begin) {
+      screen_.show({.title = kTitle, .status = "Preparing...", .detail = kKeep, .percent = 0});
+    } else if (type == T::Finish && had_session) {
+      screen_.show({.title = kTitle, .status = "Checking the new firmware...", .detail = kKeep, .percent = 100});
+    }
+    ok_ = false;
+    code_ = 0;
+    error_.clear();
+    finished_ = false;
+    {
+      std::lock_guard<std::mutex> lk(screen_.lock());
+      service_.handle(frame);
+    }
+    const size_t written = ota_.bytes_written(), total = ota_.image_size();
+    switch (type) {
+    case T::Begin:
+      stale_abort_ = false;
+      if (ok_) {
+        shown_percent_ = -1;
+        show_progress(written, total);
+      } else if (code_ == static_cast<uint32_t>(std::errc::device_or_resource_busy)) {
+        // a session an earlier host left: it aborts that and begins again
+        stale_abort_ = true;
+      } else {
+        failed(error_);
+      }
+      break;
+    case T::Data:
+      if (ok_) show_progress(written, total);
+      else if (had_session) failed(error_);
+      break;
+    case T::Finish:
+      if (finished_) {
+        restarting_ = true;
+        screen_.show({.title = kTitle, .status = "Done: restarting into the new firmware...", .percent = 100});
+      } else if (had_session) {
+        failed(error_);
+      }
+      break;
+    case T::Abort:
+      // an update its host stopped, from BEGIN on (not the cleanup of a
+      // session an earlier host left, before a new BEGIN)
+      if (had_session && !stale_abort_) failed("The update was cancelled.");
+      stale_abort_ = false;
+      break;
+    default:
+      break;
+    }
+  }
+
+  void on_rx_overflow() {
+    if (service_.on_rx_overflow()) failed("Bytes from the PC were lost: the update stopped.");
+  }
+
+protected:
+  void on_reply(std::span<const uint8_t> frame) {
+    espp::stream_frame::StreamParser parser;
+    for (const auto &f : parser.feed(frame)) {
+      using T = espp::OtaService::MessageType;
+      if (f.type == static_cast<uint8_t>(T::Ok)) {
+        ok_ = true;
+      } else if (f.type == static_cast<uint8_t>(T::Error)) {
+        const auto info = espp::detail::ota_stream::parse_error(f);
+        code_ = info ? info->code : 0;
+        error_ = info ? info->message : "unknown error";
+      }
+    }
+    send_(frame);
+  }
+
+  void show_progress(size_t written, size_t total) {
+    const int percent = total ? static_cast<int>(uint64_t(written) * 100 / total) : 0;
+    // (going on after a pause that the screen called a stop: all of it again)
+    const bool redraw = screen_.failed();
+    if (percent == shown_percent_ && !redraw) return;
+    shown_percent_ = percent;
+    const auto status = fmt::format("{}%   ({} of {} KB)", percent, written / 1024, total / 1024);
+    if (redraw) screen_.show({.title = kTitle, .status = status, .detail = kKeep, .percent = percent});
+    else screen_.progress(percent, status);
+  }
+
+  void failed(const std::string &why) {
+    // (BEGIN erases the emulator's slot: after it, only the image itself says
+    // whether there is still one to start)
+    screen_.show({.title = "Update failed",
+                  .status = why,
+                  .detail = emulator_startable()
+                                ? "The emulator on the box can still start. Send the update again (emulink ota, or "
+                                  "the web console)."
+                                : "The emulator cannot start until an update is done: send it again (emulink ota, "
+                                  "or the web console).",
+                  .failed = true});
+  }
+
+  espp::Ota &ota_;
+  Screen &screen_;
+  std::function<void(std::span<const uint8_t>)> send_;
+  espp::OtaService service_;
+  // (the link's task only: the requests and their replies)
+  bool ok_{false};
+  uint32_t code_{0};
+  std::string error_;
+  bool finished_{false};
+  bool restarting_{false}; ///< a FINISH went through: the restart is on its way, and nothing more is written
+  int shown_percent_{-1};
+  bool stale_abort_{false}; ///< a BEGIN met a session an earlier host left: its ABORT is the cleanup
+};
+
 extern "C" void app_main(void) {
   espp::Logger logger({.tag = "updater", .level = espp::Logger::Verbosity::INFO});
   logger.info("ESP-Box-Emu updater {}", esp_app_get_description()->version);
   // this app is flashed once, not through an OTA; never leave it pending
   esp_ota_mark_app_valid_cancel_rollback();
+
+  // the screen first: the box went dark at the reset
+  Screen screen;
+  if (screen.init()) {
+    screen.show({.title = kTitle,
+                 .status = "Waiting for the new firmware...",
+                 .detail = emulator_startable()
+                               ? "Keep the box connected to the PC. With no update coming, the emulator starts "
+                                 "again in a minute and a half."
+                               : "The emulator cannot start: send it a firmware update (emulink ota, or the web "
+                                 "console)."});
+  }
 
   espp::UsbDevice::Config cfg;
   cfg.manufacturer = "esp-cpp";
@@ -94,7 +270,7 @@ extern "C" void app_main(void) {
   // query only delays it; an update, once it writes, stops it)
   std::atomic<int64_t> last_rx_us{esp_timer_get_time()};
   espp::Ota ota({.progress_callback = [&](size_t written, size_t total) { busy = true; }});
-  espp::OtaService ota_service(ota, {.send = send, .log_level = espp::Logger::Verbosity::INFO});
+  ShownOta ota_service(ota, screen, send);
   espp::SystemService system_service({.send = send,
                                       .on_reboot_request =
                                           [](espp::SystemService::RebootKind kind) {
@@ -120,19 +296,46 @@ extern "C" void app_main(void) {
   }
   logger.info("waiting for an emulator image (espp OTA on the vendor interface)");
 
+  bool stall_shown = false;
   while (true) {
     std::this_thread::sleep_for(1s);
-    // nothing asked of us: back to the emulator, if it can boot
     const auto idle = std::chrono::microseconds(esp_timer_get_time() - last_rx_us);
+    // an update its host left (killed, unplugged): the emulator's slot is
+    // partly written, so it cannot start; say so and wait for the update
+    // again (it begins anew: the session left is aborted then)
+    if (idle > kStallTimeout && ota.session_active()) {
+      if (!stall_shown) {
+        logger.warn("the update stopped: nothing from the PC for {} s", kStallTimeout.count());
+        screen.show({.title = "Update stopped",
+                     .status = "Nothing came from the PC for a while.",
+                     .detail = "The emulator cannot start until an update is done: send it again (emulink ota, "
+                               "or the web console).",
+                     .failed = true});
+        stall_shown = true;
+      }
+    } else if (idle < kStallTimeout) {
+      stall_shown = false;
+    }
+    // nothing asked of us: back to the emulator, if it can boot
     if (!busy && idle > kIdleTimeout && emulator_bootable()) {
       // (a slot whose header reads fine can still fail the full image check:
       // then stay here, where an update can still fix it)
-      if (const esp_err_t err = esp_ota_set_boot_partition(emulator_partition()); err != ESP_OK) {
+      esp_err_t err;
+      {
+        std::lock_guard<std::mutex> lk(screen.lock()); // (a flash write: no drawing meanwhile)
+        err = esp_ota_set_boot_partition(emulator_partition());
+      }
+      if (err != ESP_OK) {
         logger.error("the emulator image does not verify ({}); waiting for an update", esp_err_to_name(err));
+        screen.show({.title = "No emulator to start",
+                     .status = "Its image does not check out.",
+                     .detail = "Send the box a firmware update (emulink ota, or the web console).",
+                     .failed = true});
         busy = true;
         continue;
       }
       logger.info("no update; booting the emulator");
+      screen.show({.title = "No update came", .status = "Starting the emulator again..."});
       esp_restart();
     }
   }

@@ -34,6 +34,24 @@ static constexpr size_t kHeapTraceRecords = 1000;
 
 using namespace std::chrono_literals;
 
+// A firmware update over USB, as the launcher's update screen shows it. The
+// box's app cannot write its own flash: an update restarts into the updater
+// app (ota_1), which shows its progress on the screen itself.
+static Gui::UpdateView update_view(const UpdateStatus &u) {
+  using Stage = UpdateStatus::Stage;
+  switch (u.stage) {
+  case Stage::TO_UPDATER:
+    return {.title = "Updating firmware",
+            .status = "Restarting into the updater...",
+            .detail = "Keep the box connected to the PC: the updater takes the new firmware and restarts into it."};
+  case Stage::FAILED:
+    return {.title = "Update failed", .status = u.message, .detail = "The firmware was not changed.", .failed = true};
+  default:
+    // (the other steps are the OTA service's, which this firmware does not serve)
+    return {.title = "Updating firmware", .status = "Keep the box connected to the PC.", .timeout_s = 60};
+  }
+}
+
 extern "C" void app_main(void) {
   espp::Logger logger({.tag = "esp-box-emu", .level = espp::Logger::Verbosity::INFO});
   logger.info("Bootup");
@@ -131,10 +149,15 @@ extern "C" void app_main(void) {
       .log_level = espp::Logger::Verbosity::WARN
     });
 
-  // the USB link's services (OTA, core dump, system, monitor) and the test
-  // control (see tools/emulink); its requests for the launcher / the game run
-  // here, on the main loop, through main_queue
+  // the USB link's services (core dump, system, monitor) and the test control
+  // (see tools/emulink); its requests for the launcher / the game run here, on
+  // the main loop, through main_queue. An update goes through the updater
+  // app; the screen says so before the restart.
   MainQueue main_queue;
+  DevLink::set_update_listener([&gui](const UpdateStatus &u) {
+    if (u.stage == UpdateStatus::Stage::NONE) gui.hide_update();
+    else gui.show_update(update_view(u));
+  });
   RemoteControl control(gui, main_queue);
   DevLink devlink({.device_name = "ESP-Box-Emu", .firmware = esp_app_get_description()->version});
   devlink.register_module(control);

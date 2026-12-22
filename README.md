@@ -291,7 +291,8 @@ What you can do from each tab:
 - 🔧 **System**: chip, flash, PSRAM, heap, ESP-IDF version, OTA state and the
   services on the link; restart the emulator (or into download mode for
   `idf.py flash`), and **Update firmware**, which restarts into the updater and
-  opens the espp OTA console to send a new `build/esp-box-emu.bin`. **Core
+  opens the espp OTA console to send a new `build/esp-box-emu.bin` (the box's
+  screen shows the update's progress). **Core
   files** checks that the running firmware's game core files are on the SD
   card and copies them, from the published build or a build's `cores` folder
   (the Dashboard says when some are missing).
@@ -385,6 +386,17 @@ flash: the emulator's `idf.py flash` then writes both. After that, updates
 can go over USB with `emulink ota`. The web console's **Full flash** also
 writes a whole build, bootloader and updater included, from your build's
 files.
+
+The box's app cannot write its own flash (it runs its code from PSRAM, and
+with the flash at 120 MHz its writes do not land: see `partitions.csv`), so
+it keeps this updater instead of a second emulator slot, unlike tab5-emu.
+On the screen: the emulator says it is restarting into the updater (a
+running game is quit for it), and the updater shows what it is doing (no
+LVGL there: `updater/main/screen.cpp` draws to the panel itself, in the
+launcher's font): waiting for the firmware, its progress, the check, what
+failed, and an update that stopped coming (its host gone: the updater waits
+for it again, since the emulator's slot is partly written). The backlight
+goes off at the reset and comes back with the updater's first picture.
 
 Replace `PORT` with your board's serial port. To exit the monitor, type
 `Ctrl-]`.
