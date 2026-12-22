@@ -20,6 +20,7 @@
 #include <thread>
 
 #include <esp_app_desc.h>
+#include <esp_image_format.h>
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
 #include <esp_system.h>
@@ -73,6 +74,16 @@ static bool emulator_bootable() {
   return true;
 }
 
+// The same, with the whole image checked (as the boot does): an update that
+// stopped part way can leave a header that reads fine.
+static bool emulator_startable() {
+  if (!emulator_bootable()) return false;
+  const auto *p = emulator_partition();
+  const esp_partition_pos_t pos = {.offset = p->address, .size = p->size};
+  esp_image_metadata_t metadata = {};
+  return esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &pos, &metadata) == ESP_OK;
+}
+
 static constexpr const char *kTitle = "Updating firmware";
 static constexpr const char *kKeep = "Keep the box connected to the PC: it restarts into the new firmware when done.";
 
@@ -98,6 +109,14 @@ public:
     using T = espp::OtaService::MessageType;
     const auto type = static_cast<T>(frame.type);
     const bool had_session = ota_.session_active();
+    if (restarting_ && (type == T::Begin || type == T::Data || type == T::Finish || type == T::MarkValid ||
+                        type == T::MarkInvalid)) {
+      // the slot a BEGIN would erase is the one that boots now
+      send_(espp::detail::ota_stream::make_error(static_cast<uint32_t>(std::errc::operation_not_permitted),
+                                                 "refused: the box is about to restart into its new firmware",
+                                                 module_id()));
+      return;
+    }
     if (type == T::Begin) {
       screen_.show({.title = kTitle, .status = "Preparing...", .detail = kKeep, .percent = 0});
     } else if (type == T::Finish && had_session) {
@@ -131,6 +150,7 @@ public:
       break;
     case T::Finish:
       if (finished_) {
+        restarting_ = true;
         screen_.show({.title = kTitle, .status = "Done: restarting into the new firmware...", .percent = 100});
       } else if (had_session) {
         failed(error_);
@@ -169,15 +189,25 @@ protected:
 
   void show_progress(size_t written, size_t total) {
     const int percent = total ? static_cast<int>(uint64_t(written) * 100 / total) : 0;
-    if (percent == shown_percent_) return;
+    // (going on after a pause that the screen called a stop: all of it again)
+    const bool redraw = screen_.failed();
+    if (percent == shown_percent_ && !redraw) return;
     shown_percent_ = percent;
-    screen_.progress(percent, fmt::format("{}%   ({} of {} KB)", percent, written / 1024, total / 1024));
+    const auto status = fmt::format("{}%   ({} of {} KB)", percent, written / 1024, total / 1024);
+    if (redraw) screen_.show({.title = kTitle, .status = status, .detail = kKeep, .percent = percent});
+    else screen_.progress(percent, status);
   }
 
   void failed(const std::string &why) {
+    // (BEGIN erases the emulator's slot: after it, only the image itself says
+    // whether there is still one to start)
     screen_.show({.title = "Update failed",
                   .status = why,
-                  .detail = "The emulator was not changed. Send the update again (emulink ota, or the web console).",
+                  .detail = emulator_startable()
+                                ? "The emulator on the box can still start. Send the update again (emulink ota, or "
+                                  "the web console)."
+                                : "The emulator cannot start until an update is done: send it again (emulink ota, "
+                                  "or the web console).",
                   .failed = true});
   }
 
@@ -190,6 +220,7 @@ protected:
   uint32_t code_{0};
   std::string error_;
   bool finished_{false};
+  bool restarting_{false}; ///< a FINISH went through: the restart is on its way, and nothing more is written
   int shown_percent_{-1};
   bool stale_abort_{false}; ///< a BEGIN met a session an earlier host left: its ABORT is the cleanup
 };
@@ -205,7 +236,7 @@ extern "C" void app_main(void) {
   if (screen.init()) {
     screen.show({.title = kTitle,
                  .status = "Waiting for the new firmware...",
-                 .detail = emulator_bootable()
+                 .detail = emulator_startable()
                                ? "Keep the box connected to the PC. With no update coming, the emulator starts "
                                  "again in a minute and a half."
                                : "The emulator cannot start: send it a firmware update (emulink ota, or the web "
@@ -277,8 +308,8 @@ extern "C" void app_main(void) {
         logger.warn("the update stopped: nothing from the PC for {} s", kStallTimeout.count());
         screen.show({.title = "Update stopped",
                      .status = "Nothing came from the PC for a while.",
-                     .detail = "Send the update again (emulink ota, or the web console): the emulator was partly "
-                               "overwritten and cannot start until then.",
+                     .detail = "The emulator cannot start until an update is done: send it again (emulink ota, "
+                               "or the web console).",
                      .failed = true});
         stall_shown = true;
       }

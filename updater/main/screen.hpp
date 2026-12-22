@@ -38,6 +38,11 @@ public:
   void show(const View &view);
   /// The status line and the bar only.
   void progress(int percent, const std::string &status);
+  /// Whether the screen shows a failure.
+  bool failed() {
+    std::lock_guard<std::mutex> lk(mutex_);
+    return view_.failed;
+  }
   /// Held while the flash is written: no drawing meanwhile.
   std::mutex &lock() { return mutex_; }
 
