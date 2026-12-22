@@ -12,7 +12,7 @@ env:
   IDF_TARGET: 'esp32s3'
   IDF_VERSION: 'v6.1'
   IDF_COMPONENT_MANAGER: "1" # whether to enable the component manager or not
-  FLASH_TOTAL_OVERRIDE: '6291456' # 6MB flash app partition for main app
+  FLASH_TOTAL_OVERRIDE: '8257536' # an app slot (ota_0 / ota_1: 0x7E0000, partitions.csv)
 
 jobs:
   build:
@@ -35,15 +35,14 @@ jobs:
         esp_idf_version: ${{ env.IDF_VERSION }}
         target: ${{ env.IDF_TARGET }}
         path: '.'
-        # the updater (ota_1) is built first: the emulator's build adds it to
-        # flash_args / flasher_args.json. The last command records the esptool version this build used, so
-        # the packaging job packages the same one (its flash arguments follow it)
-        command: './patches.sh && idf.py -C updater build && idf.py build && python -m esptool version | tail -1 > build/esptool_version.txt'
+        # the last command records the esptool version this build used, so the
+        # packaging job packages the same one (its flash arguments follow it)
+        command: './patches.sh && idf.py build && python -m esptool version | tail -1 > build/esptool_version.txt'
 
     - name: Zip up firmware binaries
       run: |
         # zip the firmware bin files and flash args
-        zip -j -r firmware-binaries.zip build/esp-box-emu.bin build/bootloader/bootloader.bin build/partition_table/partition-table.bin build/ota_data_initial.bin build/updater/esp-box-emu-updater.bin build/flash_args build/flasher_args.json build/esptool_version.txt
+        zip -j -r firmware-binaries.zip build/esp-box-emu.bin build/bootloader/bootloader.bin build/partition_table/partition-table.bin build/ota_data_initial.bin build/flash_args build/flasher_args.json build/esptool_version.txt
         # and the game cores' files for the SD card (cores/: their code runs
         # from the card, see components/core_overlay/overlay.ld), as a folder
         (cd build && zip -r ../firmware-binaries.zip cores)
@@ -58,7 +57,6 @@ jobs:
           build/partition_table/partition-table.bin
           build/esp-box-emu.bin
           build/ota_data_initial.bin
-          build/updater/esp-box-emu-updater.bin
           build/flasher_args.json
           build/flash_args
           build/esptool_version.txt

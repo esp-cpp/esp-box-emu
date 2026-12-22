@@ -155,5 +155,7 @@ CONFIG_FREERTOS_VTASKLIST_INCLUDE_COREID=y
 # mapping (core dump init reading the partition table) took a heap page and its
 # unmap left that page unmapped (Dark Forces crashed loading its first level:
 # "Cache error (MMU entry fault)"). The IDF driver maps through esp_mm. Costs
-# ~8 KB of internal RAM.
+# ~8 KB of internal RAM. The ROM's driver does not know the 120 MHz timing
+# either: its writes report ESP_OK and leave garbage in the flash, so updates
+# (the OTA service writes the other slot) need this one.
 # CONFIG_SPI_FLASH_ROM_IMPL is not set

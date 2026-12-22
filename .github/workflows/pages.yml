@@ -87,9 +87,8 @@ jobs:
             || echo "The build has no core files"
           sha=$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
           # manifest.json: every image flasher_args.json lists (the artifact
-          # keeps the build's folders: bootloader/, partition_table/,
-          # updater/), copied flat next to it, with its offset and role; fail
-          # if one is missing. The app's esp_app_desc_t (after the image and
+          # keeps the build's folders: bootloader/, partition_table/), copied
+          # flat next to it, with its offset and role; fail if one is missing. The app's esp_app_desc_t (after the image and
           # first segment headers) names its version, project and build time.
           python3 - artifact "$fw" "$sha" <<'EOF'
           import json, os, shutil, struct, sys

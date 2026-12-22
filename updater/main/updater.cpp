@@ -1,9 +1,9 @@
-// The ESP-Box-Emu updater (the ota_1 slot). The emulator app (ota_0) runs its
-// code from PSRAM (SPIRAM_FETCH_INSTRUCTIONS), and writing the flash from it
-// corrupts its PSRAM heap; instead an update reboots into this small app (no
-// PSRAM), which serves the espp OTA protocol on the USB-C port's vendor
-// interface, writes the new emulator into ota_0 and boots it (the OTA service
-// restarts after FINISH). The same scheme as tab5-emu's updater.
+// The ESP-Box-Emu updater (the ota_1 slot of the older partition table,
+// partitions-old.csv; the current one has two emulator slots, and the emulator
+// updates itself). An update reboots into this small app, which serves the espp
+// OTA protocol on the USB-C port's vendor interface, writes the new emulator
+// into ota_0 and boots it (the OTA service restarts after FINISH). The same
+// scheme as tab5-emu's updater.
 //
 // Booted with no update to take (e.g. ENTER_UPDATER and then nothing), it
 // boots the emulator again after kIdleTimeout. If the emulator image is not

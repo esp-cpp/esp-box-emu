@@ -471,7 +471,8 @@ bool Gui::set_setting(const std::string &name, int value) {
 Gui::Snapshot Gui::snapshot() {
   std::lock_guard<std::recursive_mutex> lk(mutex_);
   Snapshot shot;
-  auto *screen = lv_screen_active();
+  // (a firmware update's screen is on the top layer, over the launcher's)
+  auto *screen = update_screen_ ? update_screen_ : lv_screen_active();
   if (!screen) {
     return shot;
   }

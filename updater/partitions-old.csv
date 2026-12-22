@@ -1,0 +1,15 @@
+# The partition table of the boxes that still have the updater app: the one
+# esp-box-emu used before its two emulator slots (../partitions.csv), kept so
+# that updater/ still builds for them (sdkconfig.defaults). Not flashed by
+# anything here: such a box moves to the new table with a serial flash.
+# Name,   Type, SubType,  Offset,  Size
+# ota_0: the emulator. ota_1: the updater app, which an update reboots into: it
+# takes the new emulator image over USB, writes ota_0 and boots it. With
+# rollback on, an emulator image that resets before marking itself valid falls
+# back to the updater.
+nvs,      data, nvs,      0x9000,  0x6000
+phy_init, data, phy,      0xf000,  0x1000
+otadata,  data, ota,      0x10000, 0x2000
+ota_0,    app,  ota_0,    0x20000, 12M
+ota_1,    app,  ota_1,    ,        2M
+coredump, data, coredump, ,        64K
