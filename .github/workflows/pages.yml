@@ -147,8 +147,26 @@ jobs:
           EOF
           ls -la "$fw"
       - uses: actions/configure-pages@v5
+      # (one artifact an attempt: a re-run would find two of the same name. The
+      # deployment looks its artifact up once, and GitHub may not list it yet:
+      # "No artifacts named ... were found")
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+          name: github-pages-${{ github.run_attempt }}
+      - name: Wait until GitHub lists the artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for i in $(seq 1 30); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" --jq .total_count || echo 0)
+            if [ "$n" = 1 ]; then sleep 3; exit 0; fi
+            sleep 2
+          done
+          echo "::error::$NAME was uploaded, but GitHub does not list it"
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
