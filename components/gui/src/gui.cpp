@@ -239,9 +239,10 @@ void Gui::draw_update_view() {
     lv_obj_set_width(update_detail_, lv_pct(100));
     lv_label_set_long_mode(update_detail_, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(update_detail_, LV_TEXT_ALIGN_CENTER, 0);
+    // (a tap takes a failure away, on the next tick: not inside the object's own event)
     lv_obj_add_event_cb(update_screen_, [](lv_event_t *e) {
       auto *self = static_cast<Gui *>(lv_event_get_user_data(e));
-      if (self->update_view_.failed) self->close_update_view();
+      if (self->update_view_.failed) self->hide_update();
     }, LV_EVENT_CLICKED, this);
     if (auto keypad = BoxEmu::get().keypad()) lv_indev_enable(keypad->get_input_device(), false);
   }
