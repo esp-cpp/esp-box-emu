@@ -290,17 +290,18 @@ What you can do from each tab:
   and it's saved to the card a moment later.
 - 🔧 **System**: chip, flash, PSRAM, heap, ESP-IDF version, OTA state and the
   services on the link; restart the emulator (or into download mode for
-  `idf.py flash`), and **Update firmware**, which restarts into the updater and
-  opens the espp OTA console to send a new `build/esp-box-emu.bin` (the box's
-  screen shows the update's progress). **Core
-  files** checks that the running firmware's game core files are on the SD
-  card and copies them, from the published build or a build's `cores` folder
-  (the Dashboard says when some are missing).
+  `idf.py flash`), and **Update firmware**, which opens the espp OTA console
+  to send a new `build/esp-box-emu.bin`: the emulator takes it while it runs
+  and shows the progress on the box's screen (a box still on the older
+  partition table restarts into its updater first). **Core files** checks
+  that the running firmware's game core files are on the SD card and copies
+  them, from the published build or a build's `cores` folder (the Dashboard
+  says when some are missing).
 - 🧰 **Full flash**: writes a whole build through the ROM download mode
-  (esptool-js): bootloader, partition table, OTA data, the emulator and its
-  updater. The images are the latest main build, which the Pages workflow
-  publishes next to the page, or your own build's files. The page restarts the
-  box into download mode, then you pick its port.
+  (esptool-js): bootloader, partition table, OTA data and the emulator. The
+  images are the latest main build, which the Pages workflow publishes next to
+  the page, or your own build's files. The page restarts the box into download
+  mode, then you pick its port.
   - A box that no longer starts can be flashed too, without a connection.
   - On Android the port is opened over WebUSB, since Android's Web Serial
     does not list it.
@@ -374,32 +375,46 @@ git submodule update --init --recursive
 Then build, flash, and open the serial monitor with [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/index.html):
 
 ```sh
-idf.py -C updater build   # once: the updater app, which goes in ota_1
 idf.py -p PORT flash monitor
 # the build's game core files, to the SD card (over the USB-C port's link)
 (cd components/emulink/tools/emulink && python -m emulink cores ../../../../build)
 ```
 
-The updater (`updater/`) is what over-USB updates (`tools/emulink`) reboot
-into, and what a bad update rolls back to, so build it before the first
-flash: the emulator's `idf.py flash` then writes both. After that, updates
-can go over USB with `emulink ota`. The web console's **Full flash** also
-writes a whole build, bootloader and updater included, from your build's
-files.
-
-The box's app cannot write its own flash (it runs its code from PSRAM, and
-with the flash at 120 MHz its writes do not land: see `partitions.csv`), so
-it keeps this updater instead of a second emulator slot, unlike tab5-emu.
-On the screen: the emulator says it is restarting into the updater (a
-running game is quit for it), and the updater shows what it is doing (no
-LVGL there: `updater/main/screen.cpp` draws to the panel itself, in the
-launcher's font): waiting for the firmware, its progress, the check, what
-failed, and an update that stopped coming (its host gone: the updater waits
-for it again, since the emulator's slot is partly written). The backlight
-goes off at the reset and comes back with the updater's first picture.
+After the first flash, updates can go over USB from the web console or
+`emulink ota`. The web console's **Full flash** also writes a whole build,
+bootloader and partition table included, from your build's files.
 
 Replace `PORT` with your board's serial port. To exit the monitor, type
 `Ctrl-]`.
+
+### Updates over USB
+
+The flash has two emulator slots of the same size, `ota_0` and `ota_1`
+(`partitions.csv`). `emulink ota build/esp-box-emu.bin` and the web console's
+**Update firmware** send the new image to the running emulator, which writes
+it into the slot it isn't running from, shows the progress on the screen,
+checks the image and restarts into it. Until then nothing about the running
+firmware changes, so an update that is cancelled, cut off or corrupted leaves
+it as it was. A new firmware that resets before it is up and running falls
+back to the slot it was updated from.
+
+- **Quit a game first:** the emulator doesn't write its flash under one.
+- **Only images that can update themselves** go in this way (each one says so:
+  emulink's `EmulinkAppDesc`). An older firmware would leave the box with no
+  way to update over USB again, so flash one of those over serial.
+- **`idf.py flash` and `idf.py app-flash`** write `ota_0` and make it the slot
+  that boots, whichever one was running.
+
+**Boxes from before the two slots** have one 12 MB emulator slot and a small
+updater app (`updater/`) in `ota_1`, which updates rebooted into (v1.x had a
+single slot and no updates over USB). A partition table only changes with a
+full flash over the USB port's download mode: one `idf.py flash`, or the web
+console's **Full flash**. NVS and the SD card are left alone. Until then a box with the updater keeps updating through it: the new
+firmware sees that `ota_1` can't hold it, and the hosts restart it into the
+updater as before.
+
+Keep `CONFIG_SPI_FLASH_ROM_IMPL` off (`sdkconfig.defaults`): with the flash at
+120 MHz the ROM's flash driver reports its writes as done and leaves garbage.
 
 ### Core files on the SD card
 

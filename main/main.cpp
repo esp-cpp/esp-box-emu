@@ -34,22 +34,36 @@ static constexpr size_t kHeapTraceRecords = 1000;
 
 using namespace std::chrono_literals;
 
-// A firmware update over USB, as the launcher's update screen shows it. The
-// box's app cannot write its own flash: an update restarts into the updater
-// app (ota_1), which shows its progress on the screen itself.
+// A firmware update over USB (DevLink's OTA service, or the restart into the
+// updater on a box still on the older partition table), as the launcher's
+// update screen shows it
 static Gui::UpdateView update_view(const UpdateStatus &u) {
   using Stage = UpdateStatus::Stage;
+  static constexpr const char *kTitle = "Updating firmware";
+  static constexpr const char *kKeep = "Keep the USB cable connected. The box restarts into the new firmware once it is in.";
   switch (u.stage) {
-  case Stage::TO_UPDATER:
-    return {.title = "Updating firmware",
-            .status = "Restarting into the updater...",
-            .detail = "Keep the box connected to the PC: the updater takes the new firmware and restarts into it."};
+  case Stage::PREPARING:
+    return {.title = kTitle, .status = "Preparing...", .detail = kKeep, .percent = 0, .timeout_s = 90};
+  case Stage::WRITING:
+    return {.title = kTitle,
+            .status = fmt::format("{}%   ({} of {} KB)", u.percent(), u.written / 1024, u.total / 1024),
+            .detail = kKeep,
+            .percent = u.percent(),
+            .timeout_s = 20};
+  case Stage::VERIFYING:
+    return {.title = kTitle, .status = "Checking the new firmware...", .detail = kKeep, .percent = 100, .timeout_s = 60};
+  case Stage::RESTARTING:
+    return {.title = kTitle, .status = "Done: restarting into it...", .percent = 100, .timeout_s = 30};
   case Stage::FAILED:
     return {.title = "Update failed", .status = u.message, .detail = "The firmware was not changed.", .failed = true};
-  default:
-    // (the other steps are the OTA service's, which this firmware does not serve)
-    return {.title = "Updating firmware", .status = "Keep the box connected to the PC.", .timeout_s = 60};
+  case Stage::TO_UPDATER:
+    return {.title = kTitle,
+            .status = "Restarting into the updater...",
+            .detail = "Keep the box connected to the PC: the updater takes the new firmware and restarts into it."};
+  case Stage::NONE:
+    break;
   }
+  return {};
 }
 
 extern "C" void app_main(void) {
@@ -86,7 +100,8 @@ extern "C" void app_main(void) {
   // the composite USB device on the USB-C port: the console moves to its CDC
   // port, the link services get its vendor interface, the uSD card its drive
   // function (the card stays ours until handed over)
-  if (!emu.initialize_usb_device()) {
+  const bool usb_up = emu.initialize_usb_device();
+  if (!usb_up) {
     logger.warn("USB composite device not available (console stays on USB-Serial-JTAG)");
   }
 
@@ -151,8 +166,8 @@ extern "C" void app_main(void) {
 
   // the USB link's services (core dump, system, monitor) and the test control
   // (see tools/emulink); its requests for the launcher / the game run here, on
-  // the main loop, through main_queue. An update goes through the updater
-  // app; the screen says so before the restart.
+  // the main loop, through main_queue. A firmware update's progress goes on
+  // the screen (RemoteControl keeps it from writing the flash while a game runs).
   MainQueue main_queue;
   DevLink::set_update_listener([&gui](const UpdateStatus &u) {
     if (u.stage == UpdateStatus::Stage::NONE) gui.hide_update();
@@ -183,7 +198,8 @@ extern "C" void app_main(void) {
   }
   // up and running: an update that got this far is good (else the bootloader
   // rolls back to the previous firmware on the next reset)
-  DevLink::mark_app_valid();
+  // (not without USB: no other update could come in to fix that)
+  if (usb_up) DevLink::mark_app_valid();
 
   {
     // (the GUI's LVGL task is already running: this sets a label)

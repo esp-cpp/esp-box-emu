@@ -24,7 +24,7 @@ env:
   APP_NAME: 'Esp Box Emu'
   IDF_VERSION: 'v6.1'
   IDF_COMPONENT_MANAGER: "1" # whether to enable the component manager or not
-  FLASH_TOTAL_OVERRIDE: '6291456' # 6MB flash app partition for main app
+  FLASH_TOTAL_OVERRIDE: '8257536' # an app slot (ota_0 / ota_1: 0x7E0000, partitions.csv)
 
 jobs:
   build:

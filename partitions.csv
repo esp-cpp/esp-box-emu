@@ -1,14 +1,18 @@
 # Name,   Type, SubType,  Offset,  Size
-# ota_0: the emulator (where `idf.py flash` writes it). ota_1: the small
-# updater app (updater/), which an update reboots into: it takes the new
-# emulator image over USB, writes ota_0 and boots it. The emulator cannot
-# write its own flash: it runs its code from PSRAM (SPIRAM_FETCH_INSTRUCTIONS),
-# and a flash write then corrupts its PSRAM heap. With rollback on, an
-# emulator image that resets before marking itself valid falls back to the
-# updater.
+# Two emulator slots of the same size, as tab5-emu's. An update over USB
+# (emulink ota, the web console) goes to the running emulator itself
+# (DevLink's OTA service, module 0): it writes the slot it is not running
+# from, checks the image and restarts into it. With rollback on, an image that
+# resets before marking itself valid falls back to the slot it was updated from.
+# Sizes: the emulator is ~1.4 MB (its game cores are files on the SD card).
+# Changing them needs a serial flash (idf.py flash, or the web console's Full
+# flash): an OTA update cannot move partitions.
+# Before: ota_0 12M at 0x20000, then a 2 MB updater app (updater/) in ota_1. A
+# box still on that table keeps updating through its updater: the emulator
+# serves OTA only when the other slot can hold it (DevLink::updates_in_place()).
 nvs,      data, nvs,      0x9000,  0x6000
 phy_init, data, phy,      0xf000,  0x1000
 otadata,  data, ota,      0x10000, 0x2000
-ota_0,    app,  ota_0,    0x20000, 12M
-ota_1,    app,  ota_1,    ,        2M
+ota_0,    app,  ota_0,    0x20000, 0x7E0000
+ota_1,    app,  ota_1,    0x800000, 0x7E0000
 coredump, data, coredump, ,        64K
