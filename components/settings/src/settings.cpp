@@ -66,3 +66,7 @@ std::optional<int> AppSettings::last_slot(const std::string &rom_path) const {
 void AppSettings::set_last_slot(const std::string &rom_path, int slot) {
   modify([&](Settings &s) { s.last_slot[rom_path] = static_cast<uint8_t>(slot); });
 }
+
+void AppSettings::clear_last_slot(const std::string &rom_path) {
+  modify([&](Settings &s) { s.last_slot.erase(rom_path); });
+}
