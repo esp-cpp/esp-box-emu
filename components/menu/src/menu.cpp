@@ -103,6 +103,11 @@ void Menu::resume() {
   paused_ = false;
 }
 
+void Menu::show_notice(const std::string &text) {
+  std::lock_guard<std::recursive_mutex> lk(mutex_);
+  view_->show_notice(text);
+}
+
 void Menu::on_action(emu_ui::PauseMenu::Action a) {
   // (the same order: RESUME, RESET, SAVE, LOAD, QUIT)
   const auto action = static_cast<Action>(a);
