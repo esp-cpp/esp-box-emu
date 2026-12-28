@@ -23,7 +23,7 @@ class SdkCart : public Cart {
 public:
   SdkCart(const Cart::Config &config, const emu::sdk::CoreInfo &info)
       : Cart(config)
-      , info_(info)
+      , core_info_(info)
       , core_(*info.core) {
     handle_video_setting();
     const std::string rom = get_rom_filename();
@@ -44,7 +44,7 @@ public:
     g_sdk_core_frames.store(0, std::memory_order_relaxed);
     status_ = core_.start(game);
     if (status_ != emu::sdk::Status::Ok) {
-      logger_.error("the {} core did not start the game ({})", info_.name, static_cast<int>(status_));
+      logger_.error("the {} core did not start the game ({})", core_info_.name, static_cast<int>(status_));
     }
   }
 
@@ -126,7 +126,7 @@ protected:
   virtual void post_menu() override {
     Cart::post_menu();
     // the player changed the core's settings (a 1.1 core has the call)
-    if (emu::sdk::core_settings::changed() && info_.sdk_version >= ((1u << 16) | 1)) {
+    if (emu::sdk::core_settings::changed() && core_info_.sdk_version >= ((1u << 16) | 1)) {
       core_.settings_changed();
     }
     core_.paused(false);
@@ -148,23 +148,23 @@ protected:
   }
 
   virtual void set_original_video_setting() override {
-    BoxEmu::get().display_size(info_.display_width, info_.display_height);
+    BoxEmu::get().display_size(core_info_.display_width, core_info_.display_height);
   }
 
   virtual void set_fit_video_setting() override {
     // the largest size that keeps the picture's aspect and fits the panel
     // both ways (a Genesis's 320 x 224 is the panel's width already)
-    const float scale = std::min(static_cast<float>(SCREEN_WIDTH) / static_cast<float>(info_.display_width),
-                                 static_cast<float>(SCREEN_HEIGHT) / static_cast<float>(info_.display_height));
-    BoxEmu::get().display_size(static_cast<size_t>(info_.display_width * scale),
-                               static_cast<size_t>(info_.display_height * scale));
+    const float scale = std::min(static_cast<float>(SCREEN_WIDTH) / static_cast<float>(core_info_.display_width),
+                                 static_cast<float>(SCREEN_HEIGHT) / static_cast<float>(core_info_.display_height));
+    BoxEmu::get().display_size(static_cast<size_t>(core_info_.display_width * scale),
+                               static_cast<size_t>(core_info_.display_height * scale));
   }
 
   virtual void set_fill_video_setting() override { BoxEmu::get().display_size(SCREEN_WIDTH, SCREEN_HEIGHT); }
 
-  virtual std::string get_save_extension() const override { return info_.save_extension; }
+  virtual std::string get_save_extension() const override { return core_info_.save_extension; }
 
-  const emu::sdk::CoreInfo &info_;
+  const emu::sdk::CoreInfo &core_info_;
   emu::sdk::Core &core_;
   emu::sdk::Status status_{emu::sdk::Status::Error};
   bool reads_own_files_{false};

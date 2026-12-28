@@ -60,7 +60,7 @@ protected:
 
   void layout();
   void draw_rows(int y0, int y1);
-  void render_strip(uint16_t *buf, int y0, int rows);
+  void render_strip(uint16_t *buf, int y0, int rows) const;
   void send_strip(const uint16_t *buf, int y0, int rows);
   void command(uint8_t cmd, std::initializer_list<uint8_t> params = {});
   static int text_width(const UpdaterFont &font, const std::string &text);
