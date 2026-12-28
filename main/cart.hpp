@@ -10,9 +10,11 @@
 #include <mutex>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "display.hpp"
+#include "emu-ui/state_note.hpp"
 #include "logger.hpp"
 
 #include "box-emu.hpp"
@@ -121,25 +123,7 @@ public:
 
   virtual void save() {
     logger_.info("Base saving...");
-    state_done_ = true;
-    // move the pause image to the screenshot
-    auto paused_image_path = get_paused_image_path();
-    auto screenshot_path = get_screenshot_path(true);
-    logger_.debug("copy {} to {}", paused_image_path, screenshot_path);
-    std::error_code ec;
-    if (std::filesystem::exists(paused_image_path, ec)) {
-      if (std::filesystem::exists(screenshot_path, ec)) {
-        std::filesystem::remove(screenshot_path, ec);
-      }
-      // copy the paused image to the screenshot
-      std::fstream paused_image(paused_image_path, std::ios::binary | std::ios::in);
-      std::fstream screenshot_file(screenshot_path, std::ios::binary | std::ios::out);
-      screenshot_file << paused_image.rdbuf();
-      paused_image.close();
-      screenshot_file.close();
-    } else {
-      logger_.warn("paused image does not exist");
-    }
+    state_done_ = true; // (change_state() writes the slot's picture)
   }
 
   /// Save the current screen to a file
@@ -281,6 +265,7 @@ public:
       logger_.info("resume: loading slot {}", get_selected_save_slot());
       pre_menu();
       if (change_state(false) || resume_quiet_ || game_over()) {
+        try_anyway_ = -1; // (nobody was told)
         post_menu();
       } else {
         forget_slot();
@@ -358,9 +343,24 @@ protected:
     if (!saving && slot_is_empty()) {
       return false;
     }
-    saving ? save() : load();
+    std::string reason;
+    if (saving) {
+      // (a note beside the state: one that is cut off here is noticed later)
+      emu_ui::StateNote note(get_save_path(true), get_screenshot_path(true));
+      note.begin();
+      save();
+      if (!state_done_) {
+        note.cancel();
+      } else if (!note.finish(get_paused_image_path())) {
+        state_done_ = false;
+        reason = "The SD card did not take it.";
+      }
+      try_anyway_ = -1;
+    } else if (reason = damage(slot); reason.empty()) {
+      load();
+    }
     if (!state_done_) {
-      const std::string reason = state_error_reason();
+      if (reason.empty()) reason = state_error_reason();
       state_error_ = saving ? fmt::format("Nothing was saved to slot {}. ", slot)
                             : fmt::format("The save state in slot {} was not loaded. ", slot);
       state_error_ += !reason.empty() ? reason
@@ -369,6 +369,29 @@ protected:
       logger_.warn("{}", state_error_);
     }
     return state_done_;
+  }
+
+  /// What is wrong with the state in `slot`, before a core gets it: most take
+  /// what they are given, and some crash on it. Empty: nothing, or the player
+  /// chose Load once more (a file put there by hand is not the one saved).
+  std::string damage(int slot) {
+    using Check = emu_ui::StateNote::Check;
+    if (std::exchange(try_anyway_, -1) == slot) {
+      logger_.warn("loading slot {} although it may be damaged", slot);
+      return {};
+    }
+    switch (emu_ui::StateNote(get_save_path(), get_screenshot_path()).check()) {
+    case Check::Unfinished:
+      try_anyway_ = slot;
+      return "It was not saved to its end (did the power go?). Load again to try it anyway.";
+    case Check::Changed:
+      try_anyway_ = slot;
+      return "Its file is not the one that was saved: it may be damaged. Load again to try it anyway.";
+    case Check::Unreadable:
+      return "The SD card does not give its file.";
+    default:
+      return {};
+    }
   }
 
   /// The core's own words for the save or load it just refused (empty: none)
@@ -517,6 +540,7 @@ protected:
   // set by the base save() / load(), which a failing override does not call
   bool state_done_{false};
   std::string state_error_;
+  int try_anyway_{-1}; ///< the slot whose state was refused as damaged just now
   std::atomic<bool> running_{false};
   bool resume_pending_{false};
   bool resume_quiet_{false};
