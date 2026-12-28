@@ -1,5 +1,8 @@
 #include "rom_info.hpp"
 
+// The application's, if it has one: the list goes on (every few games)
+extern "C" __attribute__((weak)) void rom_info_progress(void);
+
 std::vector<RomInfo> parse_metadata(const std::string& metadata_path) {
   const std::string fs_prefix = std::string(BoxEmu::mount_point) + "/";
   std::vector<RomInfo> infos;
@@ -12,7 +15,11 @@ std::vector<RomInfo> parse_metadata(const std::string& metadata_path) {
   // parse it as csv, format = rom_path, boxart_path, name - name is last
   // because it might have commas in it.
   std::string line;
+  int rows = 0;
   while (std::getline(metadata, line)) {
+    if (rom_info_progress && ++rows % 8 == 0) {
+      rom_info_progress();
+    }
     // get the fields from each line
     std::string rom_path, boxart_path, name;
     // (split at the first two commas only: the rest, commas and all, is the name)

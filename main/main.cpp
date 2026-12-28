@@ -13,6 +13,7 @@
 #include "task_monitor.hpp"
 #include "timer.hpp"
 
+#include "boot_guard.hpp"
 #include "box-emu.hpp"
 #include "carts.hpp"
 #include "devlink.hpp"
@@ -66,7 +67,14 @@ static Gui::UpdateView update_view(const UpdateStatus &u) {
   return {};
 }
 
+// The game list is read from the card, some of it file by file: for a large
+// collection longer than a stage of the start may take (boot_guard.hpp)
+extern "C" void rom_info_progress(void) { boot_guard::progress(); }
+// A restart is about to wait for the display (emulink's, for an update)
+extern "C" void emulink_restarting(void) { boot_guard::arm(10000); }
+
 extern "C" void app_main(void) {
+  boot_guard::begin(); // (a start takes a few seconds)
   espp::Logger logger({.tag = "esp-box-emu", .level = espp::Logger::Verbosity::INFO});
   logger.info("Bootup");
   // Why did we boot? A hang that ends in a silent hard reset (no panic output)
@@ -91,10 +99,13 @@ extern "C" void app_main(void) {
     return;
   }
 
+  // (a large card without a free count has its whole table read)
+  boot_guard::progress(180000);
   if (!emu.initialize_sdcard()) {
     logger.warn("Failed to initialize SD card!");
     logger.warn("This may happen if the SD card is not inserted.");
   }
+  boot_guard::progress();
   // the game cores' code is on the card (components/core_overlay)
   core_overlay_report();
   // the composite USB device on the USB-C port: the console moves to its CDC
@@ -196,6 +207,9 @@ extern "C" void app_main(void) {
   // rolls back to the previous firmware on the next reset)
   // (not without USB: no other update could come in to fix that)
   if (usb_up) DevLink::mark_app_valid();
+  if (boot_guard::started() != ESP_OK) {
+    logger.warn("restarts are not watched: no room for the shutdown handler");
+  }
 
   {
     // (the GUI's LVGL task is already running: this sets a label)
