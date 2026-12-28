@@ -105,6 +105,7 @@ public:
   std::optional<int> last_slot(const std::string &rom_path) const;
   /// Remember `slot` as the last one used for `rom_path`.
   void set_last_slot(const std::string &rom_path, int slot);
+  void clear_last_slot(const std::string &rom_path);
 
 protected:
   AppSettings() = default;

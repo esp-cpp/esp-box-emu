@@ -95,15 +95,19 @@ public:
   }
 
   virtual void save() override {
-    Cart::save();
-    core_.save_state(get_save_path(true).c_str());
+    // (the slot gets the picture only with a state the core took)
+    if (core_.save_state(get_save_path(true).c_str())) {
+      Cart::save();
+    }
   }
+
+  virtual bool game_over() const override { return emu::sdk::loader::game_ended(); }
 
   virtual bool run() override {
     core_.run();
     // (1.4: a game that ended on its own, a PICO-8 cart that ran to its end:
     // back to the game list)
-    if (emu::sdk::loader::game_ended()) {
+    if (game_over()) {
       running_ = false;
       return false;
     }
@@ -111,6 +115,12 @@ public:
   }
 
 protected:
+  virtual std::string state_error_reason() override {
+    // (a 1.13 core has the call)
+    const char *reason = info_.sdk_version >= ((1u << 16) | 13) ? core_.state_error() : nullptr;
+    return reason ? reason : "";
+  }
+
   virtual void pre_menu() override {
     Cart::pre_menu();
     core_.paused(true);
