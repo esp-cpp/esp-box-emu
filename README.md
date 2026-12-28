@@ -220,6 +220,10 @@ https://github.com/esp-cpp/esp-box-emu/assets/213467/a3d18d03-c6a1-4911-89d1-e18
   load up to 5 slots with screenshots, reset, quit, the same settings, and
   the running core's own (the Genesis's 68000 clock: 125% removes most
   in-game slowdown).
+- **Damaged save states** are noticed before the game gets them, for example one
+  that was cut off because the power went while it was saved: a checksum is kept
+  with the slot's picture (`.sav.bin`). The pause menu says so, and **Load** once
+  more tries it anyway, for a file you have put there yourself.
 
 ## Quick Start — Play It
 
