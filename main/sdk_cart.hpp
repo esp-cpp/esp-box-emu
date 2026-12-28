@@ -117,7 +117,7 @@ public:
 protected:
   virtual std::string state_error_reason() override {
     // (a 1.13 core has the call)
-    const char *reason = info_.sdk_version >= ((1u << 16) | 13) ? core_.state_error() : nullptr;
+    const char *reason = core_info_.sdk_version >= ((1u << 16) | 13) ? core_.state_error() : nullptr;
     return reason ? reason : "";
   }
 
