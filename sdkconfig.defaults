@@ -8,8 +8,13 @@ CONFIG_SPI_FLASH_HPM_ENA=y
 # CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 
-# disable interrupt watchdog
-CONFIG_ESP_INT_WDT=n
+# no task watchdog; the game loop is allowed to hog a core
+# but a CPU that takes no tick for 5 s is stuck for good (an erase of a flash
+# block takes 2 s at most): a panic with its core dump and a restart, or, if it
+# cannot take even that interrupt, a reset 10 s later without one
+CONFIG_ESP_INT_WDT=y
+CONFIG_ESP_INT_WDT_TIMEOUT_MS=5000
+CONFIG_ESP_INT_WDT_CHECK_CPU1=y
 CONFIG_ESP_TASK_WDT_EN=n
 
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
