@@ -16,6 +16,9 @@ constParameterCallback:components/jpeg/include/jpeg.hpp
 intToPointerCast:components/genesis/src/genesis.cpp
 knownConditionTrueFalse:components/genesis/src/genesis.cpp
 duplicateExpressionTernary:components/genesis/src/genesis.cpp
+// - with SOC_SDMMC_PSRAM_DMA_CAPABLE a core file is read straight into PSRAM, so
+//   there is no bounce buffer, and whether there is one is "always false".
+knownConditionTrueFalse:components/core_overlay/src/core_overlay.c
 
 // Specific suppressions of the form:
 //   [error id]:[filename]:[line]

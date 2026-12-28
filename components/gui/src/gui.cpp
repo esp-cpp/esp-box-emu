@@ -185,11 +185,12 @@ void Gui::hide_update() {
 
 void Gui::apply_update_view() {
   std::optional<UpdateView> next;
-  bool hide = false;
+  bool hide;
   {
     std::lock_guard<std::mutex> lk(update_mutex_);
     next.swap(update_next_);
-    hide = std::exchange(update_hide_, false);
+    hide = update_hide_;
+    update_hide_ = false;
   }
   const int64_t now = esp_timer_get_time();
   if (next) {

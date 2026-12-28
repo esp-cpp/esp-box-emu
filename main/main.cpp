@@ -190,11 +190,7 @@ extern "C" void app_main(void) {
     control.set_core_files(dir, files);
     // and the emulator-SDK core files it ships: in the shared folder, kept
     // across updates (a host copies the build's where the card's differs)
-    std::vector<std::pair<std::string, uint32_t>> shared;
-    for (const auto &[sdk_core, sdk_size] : sdk_core_files()) {
-      shared.emplace_back(sdk_core + ".core", sdk_size);
-    }
-    control.set_shared_core_files(shared_core_folder(), shared);
+    control.set_shared_core_files(shared_core_folder(), sdk_core_files());
   }
   // up and running: an update that got this far is good (else the bootloader
   // rolls back to the previous firmware on the next reset)
