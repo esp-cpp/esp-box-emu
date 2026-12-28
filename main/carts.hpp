@@ -16,14 +16,6 @@
 #include "sdk_settings.hpp"
 #include "settings.hpp"
 
-// The code overlay member (components/core_overlay) of a platform's core.
-inline const char *overlay_core(Emulator platform) {
-  switch (platform) {
-  default:
-    return nullptr;
-  }
-}
-
 // The sizes of the emulator-SDK core files this firmware ships (absolute
 // symbols from the link: emu-sdk's emu_sdk_ship_cores)
 extern "C" const char emu_sdk_core_size_nes[];
@@ -37,36 +29,36 @@ extern "C" const char emu_sdk_core_size_doom[];
 extern "C" const char emu_sdk_core_size_pico8[];
 extern "C" const char emu_sdk_core_size_darkforces[];
 
-/// The emulator-SDK core files this firmware ships: {core, file size}. They
+/// The emulator-SDK core files this firmware ships: {file name, size}. They
 /// go in the shared folder of core files (shared_core_folder()), where the
 /// link's hosts copy a build's where the card's differs.
 inline std::vector<std::pair<std::string, uint32_t>> sdk_core_files() {
   return {
 #if defined(ENABLE_NES)
-      {"nes", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_nes))},
+      {"nes.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_nes))},
 #endif
 #if defined(ENABLE_GENESIS)
-      {"genesis", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_genesis))},
+      {"genesis.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_genesis))},
 #endif
 #if defined(ENABLE_GBC)
-      {"gb", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_gb))},
-      {"gbc", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_gbc))},
+      {"gb.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_gb))},
+      {"gbc.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_gbc))},
 #endif
 #if defined(ENABLE_SMS)
-      {"sms", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_sms))},
-      {"gg", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_gg))},
+      {"sms.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_sms))},
+      {"gg.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_gg))},
 #endif
 #if defined(ENABLE_MSX)
-      {"msx", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_msx))},
+      {"msx.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_msx))},
 #endif
 #if defined(ENABLE_DOOM)
-      {"doom", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_doom))},
+      {"doom.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_doom))},
 #endif
 #if defined(ENABLE_PICO8)
-      {"pico8", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_pico8))},
+      {"pico8.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_pico8))},
 #endif
 #if defined(ENABLE_DARKFORCES)
-      {"darkforces", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_darkforces))},
+      {"darkforces.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_darkforces))},
 #endif
   };
 }
@@ -182,20 +174,6 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
         .verbosity = espp::Logger::Verbosity::WARN
       }, error);
   }
-  // the core's code first (only one core's code is in PSRAM at a time; the
-  // caller unloads it when the cart is gone)
-  const char *core = overlay_core(info.platform);
-  if (!core) {
-    error = "This firmware has no emulator for it.";
-    return nullptr;
-  }
-  if (!core_overlay_load(core)) {
-    error = core_overlay_error();
-    return nullptr;
-  }
-  switch (info.platform) {
-  default:
-    error = "This firmware has no emulator for it.";
-    return nullptr;
-  }
+  error = "This firmware has no emulator for it.";
+  return nullptr;
 }

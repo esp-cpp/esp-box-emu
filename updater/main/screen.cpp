@@ -255,7 +255,7 @@ void Screen::draw_rows(int y0, int y1) {
   }
 }
 
-void Screen::render_strip(uint16_t *buf, int y0, int rows) {
+void Screen::render_strip(uint16_t *buf, int y0, int rows) const {
   std::fill(buf, buf + kWidth * rows, panel_color(kBackground));
   // the bar, its ends rounded off
   if (view_.percent >= 0) {
