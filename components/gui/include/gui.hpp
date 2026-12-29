@@ -98,7 +98,7 @@ public:
   /// times are coarse, and without a set clock they may not move at all).
   void reload_rom_list() {
     std::lock_guard<std::recursive_mutex> lk(mutex_);
-    metadata_last_modified_ = std::filesystem::file_time_type::min();
+    metadata_stamp_ = 0;
     update_rom_list();
   }
   /// The games in list order (grouped by console).
@@ -172,7 +172,7 @@ protected:
   std::string metadata_filename_;
   std::string save_dir_;
   std::unordered_map<std::string, int> save_counts_; ///< per rom stem (emu_ui::count_saves)
-  std::filesystem::file_time_type metadata_last_modified_{};
+  uint32_t metadata_stamp_ = 0; ///< of the files the list was made from (metadata_stamp())
 
   // the update screen: the view to show next (update_mutex_), and the one shown
   std::mutex update_mutex_;

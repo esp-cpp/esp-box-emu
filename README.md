@@ -45,6 +45,7 @@ https://github.com/user-attachments/assets/2d3da6ea-2e80-42c3-bbd6-5a2c59601201
   - [Build the Firmware](#build-the-firmware)
   - [ROMs and SD Card Setup](#roms-and-sd-card-setup)
     - [Boxart images](#boxart-images)
+    - [cores.csv: which core plays which file](#corescsv-which-core-plays-which-file)
     - [metadata.csv format](#metadatacsv-format)
   - [Features and Roadmap](#features-and-roadmap)
   - [The esp-cpp handhelds](#the-esp-cpp-handhelds)
@@ -582,6 +583,39 @@ weight at full speed, but CPU-heavy carts close to PICO-8's limit run at a
 few frames per second. Save states work (the cart's Lua heap and PICO-8
 RAM are snapshotted between frames); carts' own `cartdata()` saves are kept
 separately; there is no mouse or keyboard.
+
+### cores.csv: which core plays which file
+
+The firmware knows its own cores' file types
+([components/rom_info/cores.csv](./components/rom_info/cores.csv)). For any other core, put a
+`cores.csv` of your own on the card, next to `metadata.csv`. With it, a new core needs no new
+firmware, only:
+
+1. its core file, `cores/<core>.core` (`emulink cores <core>.core` copies it),
+2. a line in `cores.csv`,
+3. the games, in `metadata.csv` as always.
+
+```csv
+[consoles]
+# key, name, short name (only for a console the firmware does not know)
+ngp, Neo Geo Pocket, NGP
+
+[files]
+# file, core, console, options
+.ngp, ngp, ngp, load
+```
+
+- **file:** the end of the file name if it starts with a dot (`.ngp`), else all of it
+  (`stage.dir`). Upper and lower case are the same.
+- **core:** `<core>.core` in the card's folder `cores`.
+- **console:** where the game list shows it: a key from the firmware's `cores.csv` or your own. Its
+  art is `boxart/consoles/<key>.jpg`.
+- **load:** the firmware reads the file into memory for the core. Leave it out for a core that reads
+  its files itself.
+
+Your lines come before the firmware's, so you can also give a file type to another core. A game is
+listed only if its core ships with the firmware or is on the card. What is wrong with a line is in the
+log (`emulink log`, at the start).
 
 ### metadata.csv format
 
