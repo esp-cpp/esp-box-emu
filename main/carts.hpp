@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -63,6 +64,12 @@ inline std::vector<std::pair<std::string, uint32_t>> sdk_core_files() {
   };
 }
 
+/// Whether <core>.core is one of them
+inline bool ships_core(const char *core) {
+  const auto files = sdk_core_files();
+  return std::any_of(files.begin(), files.end(), [&](const auto &file) { return file.first == std::string(core) + ".core"; });
+}
+
 /// This firmware's folder of core files on the card: /sdcard/cores/<the
 /// first 8 hex digits of its ELF SHA-256> (as the code overlay's)
 inline std::string core_folder() {
@@ -102,9 +109,16 @@ inline std::unique_ptr<Cart> make_sdk_cart(const char *core, const Cart::Config 
   snprintf(path, sizeof path, "%s/%s.core", shared_core_folder().c_str(), core);
   if (struct stat st; stat(path, &st) != 0) {
     // (as the code overlay's files: the hosts copy the build's)
-    snprintf(why, sizeof why,
-             "Its core file, %s, is not on the SD card. An update with emulink or the web console copies this "
-             "firmware's core files there.", path + strlen(BoxEmu::mount_point) + 1);
+    snprintf(why, sizeof why, "Its core file, %s, is not on the SD card.%s", path + strlen(BoxEmu::mount_point) + 1,
+             ships_core(core) ? " An update with emulink or the web console copies this firmware's core files there." : "");
+    error = why;
+    return nullptr;
+  }
+  // (the buffer for game files is as large as it is)
+  const size_t room = BoxEmu::get().romdata_size();
+  if (struct stat st; config.copy_romdata && stat(config.info.rom_path.c_str(), &st) == 0 && static_cast<size_t>(st.st_size) > room) {
+    snprintf(why, sizeof why, "The game is too large: %.1f MB, and there is room for %u MB.", st.st_size / 1048576.0,
+             static_cast<unsigned>(room / 1048576));
     error = why;
     return nullptr;
   }
@@ -132,48 +146,18 @@ inline std::unique_ptr<Cart> make_sdk_cart(const char *core, const Cart::Config 
 /// cannot start (a sentence or two for the player).
 std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Display<lv_color16_t>> display,
                                 std::string &error) {
-  // an emulator-SDK core: its own file, loaded and unloaded by its cart
-  if (info.platform == Emulator::NES) {
-    return make_sdk_cart("nes", Cart::Config{
-        .info = info,
-        .display = display,
-        .verbosity = espp::Logger::Verbosity::WARN
-      }, error);
+  // (what plays it, cores.csv said: rom_info's parse_metadata(). A core that
+  // reads its own files gets the 4 MB buffer for game files as its scratch
+  // block, LaunchInfo::scratch)
+  const std::string &core = info.platform.core();
+  if (core.empty()) {
+    error = "Nothing on this device plays it.";
+    return nullptr;
   }
-  if (info.platform == Emulator::SEGA_GENESIS || info.platform == Emulator::SEGA_MEGA_DRIVE) {
-    return make_sdk_cart("genesis", Cart::Config{
-        .info = info,
-        .display = display,
-        .verbosity = espp::Logger::Verbosity::WARN
-      }, error);
-  }
-  // (one emulator each, a core file per console: gb / gbc, sms / gg)
-  if (const char *core = info.platform == Emulator::GAMEBOY              ? "gb"
-                         : info.platform == Emulator::GAMEBOY_COLOR      ? "gbc"
-                         : info.platform == Emulator::SEGA_MASTER_SYSTEM ? "sms"
-                         : info.platform == Emulator::SEGA_GAME_GEAR     ? "gg"
-                                                                         : nullptr) {
-    return make_sdk_cart(core, Cart::Config{
-        .info = info,
-        .display = display,
-        .verbosity = espp::Logger::Verbosity::WARN
-      }, error);
-  }
-  // (they read their own files: the 4 MB buffer for game files is the core's
-  // scratch block, LaunchInfo::scratch)
-  if (info.platform == Emulator::MSX || info.platform == Emulator::DOOM || info.platform == Emulator::PICO8 ||
-      info.platform == Emulator::DARK_FORCES) {
-    return make_sdk_cart(info.platform == Emulator::MSX     ? "msx"
-                         : info.platform == Emulator::DOOM  ? "doom"
-                         : info.platform == Emulator::PICO8 ? "pico8"
-                                                            : "darkforces",
-                         Cart::Config{
-        .info = info,
-        .copy_romdata = false,
-        .display = display,
-        .verbosity = espp::Logger::Verbosity::WARN
-      }, error);
-  }
-  error = "This firmware has no emulator for it.";
-  return nullptr;
+  return make_sdk_cart(core.c_str(), Cart::Config{
+      .info = info,
+      .copy_romdata = info.platform.load(),
+      .display = display,
+      .verbosity = espp::Logger::Verbosity::WARN
+    }, error);
 }

@@ -70,6 +70,8 @@ static Gui::UpdateView update_view(const UpdateStatus &u) {
 // The game list is read from the card, some of it file by file: for a large
 // collection longer than a stage of the start may take (boot_guard.hpp)
 extern "C" void rom_info_progress(void) { boot_guard::progress(); }
+// (it lists the games of the cores this firmware ships, and of those on the card)
+extern "C" bool rom_info_ships(const char *core) { return ships_core(core); }
 // A restart is about to wait for the display (emulink's, for an update)
 extern "C" void emulink_restarting(void) { boot_guard::arm(10000); }
 

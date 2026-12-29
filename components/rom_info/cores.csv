@@ -1,0 +1,43 @@
+# Which core plays which files, and the console the game list shows them under.
+# This table is built into the firmware. A cores.csv of your own on the SD card
+# (next to metadata.csv) adds to it, and its lines come first: a new core needs
+# its file in the card's folder cores, and a line there. No new firmware.
+#
+# A game is listed if its core ships with this firmware or is on the card.
+
+[consoles]
+# key, name, short name: in the game list's order. The key names the console's
+# art, boxart/consoles/<key>.jpg.
+nes, NES
+snes, Super Nintendo, SNES
+gb, Game Boy
+gbc, Game Boy Color, GB Color
+sms, Master System, SMS
+gg, Game Gear
+genesis, Sega Genesis, Genesis
+msx, MSX
+playstation, PlayStation, PS1
+pc, PC
+pico8, PICO-8
+
+[files]
+# file, core, console, options
+#   file: the end of the file name if it starts with a dot, else all of it.
+#     Upper and lower case are the same. The first line that fits counts.
+#   core: <core>.core
+#   options: load           the firmware reads the file for the core
+#            has=TEXT@BYTE  only a file with TEXT in the 16 bytes from there
+.nes, nes, nes, load
+.gb, gb, gb, load
+.gbc, gbc, gbc, load
+.sms, sms, sms, load
+.gg, gg, gg, load
+.gen, genesis, genesis, load
+.md, genesis, genesis, load
+.rom, msx, msx
+.wad, doom, pc
+.gob, darkforces, pc
+.p8, pico8, pico8
+.p8.png, pico8, pico8
+# Metal Gear Solid (its core does not ship with this firmware yet)
+stage.dir, mgs, playstation

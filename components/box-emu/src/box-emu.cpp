@@ -233,6 +233,10 @@ size_t BoxEmu::copy_file_to_romdata(const std::string& filename) {
     return 0;
   }
   size_t filesize = romfile.tellg(); // get size from current file pointer location;
+  if (!romdata_ || filesize > memory_size) {
+    logger_.error("{} ({} bytes) does not fit the {} bytes for game files", filename, filesize, memory_size);
+    return 0;
+  }
   romfile.seekg(0, std::ios::beg); //reset file pointer to beginning;
   romfile.read((char*)(romdata_), filesize);
   romfile.close();

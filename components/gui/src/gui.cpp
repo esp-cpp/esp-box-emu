@@ -15,10 +15,10 @@
 
 namespace {
 
-// the Console of a console key (rom_info's ConsoleInfo::key)
-std::optional<Console> console_of_key(const std::string &key) {
-  for (int c = 0; c < static_cast<int>(Console::UNKNOWN); c++) {
-    if (key == console_info(static_cast<Console>(c)).key) return static_cast<Console>(c);
+// the Console of a console key (rom_info's ConsoleInfo::key): one of the games'
+std::optional<Console> console_of_key(const std::vector<RomInfo> &roms, const std::string &key) {
+  for (const auto &rom : roms) {
+    if (auto c = console_of(rom.platform); key == console_info(c).key) return c;
   }
   return std::nullopt;
 }
@@ -343,18 +343,16 @@ void Gui::on_battery(const std::vector<uint8_t> &data) {
 }
 
 void Gui::update_rom_list() {
-  // only when the metadata changed since the last time (its modification time)
-  std::error_code ec;
-  const auto path = std::string(BoxEmu::mount_point) + "/" + metadata_filename_;
-  const auto mtime = std::filesystem::last_write_time(path, ec);
-  if (ec) {
-    logger_.error("Error getting last modified time for {}: {}", path, ec.message());
+  // only when something changed since the last time
+  const uint32_t stamp = metadata_stamp(metadata_filename_);
+  if (!stamp) {
+    logger_.error("There is no {} on the SD card", metadata_filename_);
     return;
   }
   std::lock_guard<std::recursive_mutex> lk(mutex_);
   // (the saves are counted each time: a game played since may have saved)
   auto saves = emu_ui::count_saves(save_dir_);
-  if (mtime == metadata_last_modified_ && !rom_infos_.empty()) {
+  if (stamp == metadata_stamp_ && !rom_infos_.empty()) {
     if (saves != save_counts_) {
       save_counts_ = std::move(saves);
       const int f = focused_rom_;
@@ -363,7 +361,7 @@ void Gui::update_rom_list() {
     return;
   }
   save_counts_ = std::move(saves);
-  metadata_last_modified_ = mtime;
+  metadata_stamp_ = stamp;
   // keep the selected game selected (its index may change); at boot that is
   // the last game played
   std::string selected_path = AppSettings::get().get_settings().last_rom;
@@ -403,7 +401,7 @@ std::vector<Console> Gui::consoles() const {
   std::lock_guard<std::recursive_mutex> lk(mutex_);
   std::vector<Console> out;
   for (const auto &key : launcher_->consoles()) {
-    if (auto c = console_of_key(key)) out.push_back(*c);
+    if (auto c = console_of_key(rom_infos_, key)) out.push_back(*c);
   }
   return out;
 }
@@ -411,7 +409,7 @@ std::vector<Console> Gui::consoles() const {
 std::optional<Console> Gui::console_filter() const {
   std::lock_guard<std::recursive_mutex> lk(mutex_);
   const auto f = launcher_->filter();
-  return f ? console_of_key(*f) : std::nullopt;
+  return f ? console_of_key(rom_infos_, *f) : std::nullopt;
 }
 
 bool Gui::set_console_filter(std::optional<Console> console) {
