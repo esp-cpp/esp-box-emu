@@ -39,5 +39,5 @@ pico8, PICO-8
 .gob, darkforces, pc
 .p8, pico8, pico8
 .p8.png, pico8, pico8
-# Metal Gear Solid (its core does not ship with this firmware yet)
+# Metal Gear Solid (it reads the folder that is in: its disc's files)
 stage.dir, mgs, playstation

@@ -29,6 +29,7 @@ extern "C" const char emu_sdk_core_size_msx[];
 extern "C" const char emu_sdk_core_size_doom[];
 extern "C" const char emu_sdk_core_size_pico8[];
 extern "C" const char emu_sdk_core_size_darkforces[];
+extern "C" const char emu_sdk_core_size_mgs[];
 
 /// The emulator-SDK core files this firmware ships: {file name, size}. They
 /// go in the shared folder of core files (shared_core_folder()), where the
@@ -60,6 +61,9 @@ inline std::vector<std::pair<std::string, uint32_t>> sdk_core_files() {
 #endif
 #if defined(ENABLE_DARKFORCES)
       {"darkforces.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_darkforces))},
+#endif
+#if defined(ENABLE_MGS)
+      {"mgs.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_mgs))},
 #endif
   };
 }

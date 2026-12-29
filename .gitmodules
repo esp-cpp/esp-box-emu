@@ -45,3 +45,11 @@
 	path = components/emu-sdk
 	url = https://github.com/esp-cpp/emu-sdk.git
 	branch = main
+[submodule "components/mgs/mgs_reversing"]
+	path = components/mgs/mgs_reversing
+	url = https://github.com/esp-cpp/mgs_reversing.git
+	branch = esp32p4
+[submodule "components/mgs/psyz"]
+	path = components/mgs/psyz
+	url = https://github.com/esp-cpp/psyz.git
+	branch = tpm

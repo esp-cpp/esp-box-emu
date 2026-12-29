@@ -38,6 +38,10 @@ set(DOOM_SDK_CORE ON)
 ### DARK FORCES ###
 set(DARKFORCES_SDK_CORE ON)
 
+### Metal Gear Solid (its decompilation on psyz, native, shared with tab5-emu):
+### likewise mgs.core, from components/mgs/mgs_reversing/sdk ###
+set(MGS_SDK_CORE ON)
+
 ### PICO-8 (femto8): likewise pico8.core, from components/pico8/femto8/sdk ###
 set(PICO8_SDK_CORE ON)
 
@@ -77,6 +81,10 @@ endif()
 
 if(DARKFORCES_SDK_CORE)
   add_compile_definitions(ENABLE_DARKFORCES)
+endif()
+
+if(MGS_SDK_CORE)
+  add_compile_definitions(ENABLE_MGS)
 endif()
 
 if(PICO8_SDK_CORE)
@@ -136,6 +144,9 @@ if(PICO8_SDK_CORE)
 endif()
 if(DARKFORCES_SDK_CORE)
   list(APPEND sdk_cores darkforces ${CMAKE_CURRENT_LIST_DIR}/components/darkforces/TheForceEngine/sdk)
+endif()
+if(MGS_SDK_CORE)
+  list(APPEND sdk_cores mgs ${CMAKE_CURRENT_LIST_DIR}/components/mgs/mgs_reversing/sdk)
 endif()
 if(sdk_cores)
   include(${CMAKE_CURRENT_LIST_DIR}/components/emu-sdk/cmake/emu_host.cmake)
