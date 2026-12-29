@@ -75,13 +75,10 @@ Console::Console(const ConsoleInfo &info) {
   static std::mutex mutex;
   static std::list<ConsoleInfo> consoles;
   std::lock_guard<std::mutex> lk(mutex);
-  for (const auto &c : consoles) {
-    if (c.key == info.key && c.name == info.name && c.short_name == info.short_name && c.order == info.order) {
-      info_ = &c;
-      return;
-    }
-  }
-  info_ = &consoles.emplace_back(info);
+  const auto it = std::find_if(consoles.begin(), consoles.end(), [&](const ConsoleInfo &c) {
+    return c.key == info.key && c.name == info.name && c.short_name == info.short_name && c.order == info.order;
+  });
+  info_ = it != consoles.end() ? &*it : &consoles.emplace_back(info);
 }
 
 const std::string &Platform::core() const {

@@ -20,12 +20,12 @@ class Console {
 public:
   Console(); ///< "Other"
   explicit Console(const ConsoleInfo &info); ///< (keeps a copy, for good)
-  const ConsoleInfo &info() const { return *info_; }
+  const ConsoleInfo *info() const { return info_; } ///< (never null, valid for good)
   bool operator==(const Console &o) const { return info_->key == o.info_->key; }
   bool operator<(const Console &o) const { return info_->order < o.info_->order; }
 
 private:
-  const ConsoleInfo *info_; // (never null, never freed: one of each there was)
+  const ConsoleInfo *info_; // (one of each there was: rom_info.cpp)
 };
 
 /// What plays a game: a line of cores.csv, the table in this folder that is
@@ -60,7 +60,7 @@ struct RomInfo {
 /// The console `platform` games are grouped under.
 inline Console console_of(const Platform &platform) { return platform.console(); }
 /// Name and key of `console`.
-inline const ConsoleInfo &console_info(Console console) { return console.info(); }
+inline const ConsoleInfo &console_info(Console console) { return *console.info(); }
 
 /// Parse the metadata csv (rom_path, boxart_path, name) relative to the SD
 /// card's mount point. What plays a game is found by its file name, in the
