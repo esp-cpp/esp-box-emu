@@ -98,7 +98,11 @@ std::vector<RomInfo> parse_metadata(const std::string &metadata_path) {
   const auto there = [&](const std::string &core) {
     const auto [it, first] = cores.try_emplace(core, false);
     struct stat st;
-    if (first) it->second = rom_info_ships(core.c_str()) || stat((kCores + "/" + core + ".core").c_str(), &st) == 0;
+    if (first) {
+      const std::string file = kCores + "/" + core + ".core";
+      it->second = rom_info_ships(core.c_str()) || stat(file.c_str(), &st) == 0;
+      if (!it->second) fmt::print("There is no {}: its games are left out\n", file);
+    }
     return it->second;
   };
   // csv: rom_path, boxart_path, name (name last since it may contain commas)

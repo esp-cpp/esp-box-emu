@@ -114,6 +114,14 @@ inline std::unique_ptr<Cart> make_sdk_cart(const char *core, const Cart::Config 
     error = why;
     return nullptr;
   }
+  // (the buffer for game files is as large as it is)
+  const size_t room = BoxEmu::get().romdata_size();
+  if (struct stat st; config.copy_romdata && stat(config.info.rom_path.c_str(), &st) == 0 && static_cast<size_t>(st.st_size) > room) {
+    snprintf(why, sizeof why, "The game is too large: %.1f MB, and there is room for %u MB.", st.st_size / 1048576.0,
+             static_cast<unsigned>(room / 1048576));
+    error = why;
+    return nullptr;
+  }
   const emu::sdk::CoreInfo *info = emu::sdk::loader::load(path, why, sizeof why);
   if (!info) {
     error = why;

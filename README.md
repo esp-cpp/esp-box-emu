@@ -528,9 +528,9 @@ the perf-line averages side by side with deltas.
 
 Format a micro-SD card as **FAT** and add your ROMs (`.nes`, `.gb`, `.gbc`, …),
 boxart images (`.jpg`), and a `metadata.csv` file (see the example
-[metadata.csv](./metadata.csv)). The firmware's game core files go in
-`cores/<build id>/` ([core files](#core-files-on-the-sd-card)): updates
-and the web console put them there.
+[metadata.csv](./metadata.csv)). The game core files go in `cores/`
+([core files](#core-files-on-the-sd-card)): updates and the web console
+put them there.
 
 ### Boxart images
 
