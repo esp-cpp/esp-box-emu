@@ -42,6 +42,11 @@ set(DARKFORCES_SDK_CORE ON)
 ### likewise mgs.core, from components/mgs/mgs_reversing/sdk ###
 set(MGS_SDK_CORE ON)
 
+### Star Wars Episode I: The Phantom Menace (its decompilation on the same
+### psyz, native, shared with tab5-emu): likewise tpm.core, from
+### components/tpm/tpm-decomp/sdk ###
+set(TPM_SDK_CORE ON)
+
 ### PICO-8 (femto8): likewise pico8.core, from components/pico8/femto8/sdk ###
 set(PICO8_SDK_CORE ON)
 
@@ -85,6 +90,10 @@ endif()
 
 if(MGS_SDK_CORE)
   add_compile_definitions(ENABLE_MGS)
+endif()
+
+if(TPM_SDK_CORE)
+  add_compile_definitions(ENABLE_TPM)
 endif()
 
 if(PICO8_SDK_CORE)
@@ -147,6 +156,12 @@ if(DARKFORCES_SDK_CORE)
 endif()
 if(MGS_SDK_CORE)
   list(APPEND sdk_cores mgs ${CMAKE_CURRENT_LIST_DIR}/components/mgs/mgs_reversing/sdk)
+endif()
+if(TPM_SDK_CORE)
+  # (Metal Gear Solid's psyz, and what its core has for the picture and the board)
+  set(EMU_SDK_CORE_ARGS_tpm "-DTPM_PSYZ=${CMAKE_CURRENT_LIST_DIR}/components/mgs/psyz"
+      "-DMGS_SDK=${CMAKE_CURRENT_LIST_DIR}/components/mgs/mgs_reversing/sdk")
+  list(APPEND sdk_cores tpm ${CMAKE_CURRENT_LIST_DIR}/components/tpm/tpm-decomp/sdk)
 endif()
 if(sdk_cores)
   include(${CMAKE_CURRENT_LIST_DIR}/components/emu-sdk/cmake/emu_host.cmake)

@@ -53,3 +53,7 @@
 	path = components/mgs/psyz
 	url = https://github.com/esp-cpp/psyz.git
 	branch = tpm
+[submodule "components/tpm/tpm-decomp"]
+	path = components/tpm/tpm-decomp
+	url = https://github.com/esp-cpp/tpm-decomp.git
+	branch = main

@@ -68,15 +68,22 @@ public:
 
   bool started() const { return status_ == emu::sdk::Status::Ok; }
 
+  /// A game's own words for why it cannot start, where the usual ones say too
+  /// little (null: those)
+  struct Reasons {
+    const char *not_found{nullptr};
+    const char *unsupported{nullptr};
+  };
+
   /// Why start() failed, for the launcher
-  std::string start_error() const {
+  std::string start_error(const Reasons &reasons) const {
     switch (status_) {
     case emu::sdk::Status::NoMemory:
       return "Not enough memory to start the game.";
     case emu::sdk::Status::NotFound:
-      return "A file the game needs is missing.";
+      return reasons.not_found ? reasons.not_found : "A file the game needs is missing.";
     case emu::sdk::Status::Unsupported:
-      return "The emulator cannot run this game.";
+      return reasons.unsupported ? reasons.unsupported : "The emulator cannot run this game.";
     default:
       return "The emulator could not start the game.";
     }
