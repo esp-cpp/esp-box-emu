@@ -16,8 +16,8 @@
 > A pocket-sized, Game Boy-style retro **emulation handheld** built around the
 > ESP32-S3-BOX. Drop in a micro-SD card of ROMs and play NES, Game Boy / Color,
 > Master System / Game Gear, Genesis, MSX and PICO-8 games — plus ports of
-> **Doom**, **Dark Forces** and **Metal Gear Solid** — on hardware you can 3D
-> print and build yourself.
+> **Doom**, **Dark Forces**, **Metal Gear Solid** and **Star Wars Episode I: The
+> Phantom Menace** — on hardware you can 3D print and build yourself.
 
 ![image](https://github.com/user-attachments/assets/209ed9aa-22f0-4ee0-9868-65abb1b64bbc)
 
@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/2d3da6ea-2e80-42c3-bbd6-5a2c59601201
 > **Sister project: [tab5-emu](https://github.com/esp-cpp/tab5-emu)**, the
 > same launcher, cores and web console on the M5Stack Tab5 (ESP32-P4, 5"
 > 1280x720), which adds the Super Nintendo, the Game Boy Advance, ScummVM
-> and native ports of The Phantom Menace, Jedi Knight and Quake.
+> and native ports of Jedi Knight and Quake.
 > The two share their emulator cores, web console and USB link as
 > submodules, so a fix in one reaches the other. See
 > [The esp-cpp handhelds](#the-esp-cpp-handhelds).
@@ -68,7 +68,8 @@ interface with boxart, save states, and settings.
 
 - 🎮 **Eight systems and engines** — NES, Game Boy / Color, Sega Master System
   / Game Gear, Sega Genesis, MSX 1/2 and PICO-8, plus ports of **Doom**,
-  **Dark Forces** and **Metal Gear Solid** — all with sound.
+  **Dark Forces**, **Metal Gear Solid** and **The Phantom Menace** — all with
+  sound.
 - 🧬 **Full-speed Genesis** — a custom **dual-core** port of gwenesis splits the
   emulation across both of the ESP32-S3's cores (CPU + video on one, the sound
   unit on the other) for full-speed Sega Genesis / Mega Drive *with* audio.
@@ -117,10 +118,11 @@ that removes the frame-rate cap for maximum speed.
 | Doom | [prboom](https://prboom.sourceforge.net/) ¹ | — | Full speed with audio **and haptic feedback** |
 | Dark Forces | [The Force Engine](https://theforceengine.github.io/) (via [BSzili's Amiga port](https://github.com/BSzili/TheForceEngine/tree/amiga)) ¹ | — | Software renderer, iMuse sound effects and OPL3 music; see [Dark Forces setup](#dark-forces-setup) |
 | Metal Gear Solid (PlayStation) | [mgs_reversing](https://github.com/FoxdieTeam/mgs_reversing) + [psyz](https://github.com/Xeeynamo/psyz), native ¹ | — | Its decompiled code, compiled for this chip: no emulator. 12 to 24 frames a second of the game's 30, with music and speech; no save states yet, the game's own saves work; see [Metal Gear Solid setup](#metal-gear-solid-setup) |
+| Star Wars Episode I: The Phantom Menace (PlayStation) | [tpm-decomp](https://github.com/esp-cpp/tpm-decomp) + [psyz](https://github.com/Xeeynamo/psyz), native ¹ | — | Its decompiled code, compiled for this chip; Sony's libraries are read from your disc image and interpreted. 20 to 29 frames a second of the game's 30, with sound, music, speech and the movies; save states; see [The Phantom Menace setup](#the-phantom-menace-setup) |
 | PICO-8 | [femto8](https://github.com/benbaker76/femto8) ¹ | — | `.p8` and `.p8.png` carts; D-Pad, A/Y = O, B/X = X, START = PICO-8 pause menu; save states; cartdata saves to `pico8/cdata/`; see [PICO-8 setup](#pico-8-setup) |
 
 ¹ An [emulator SDK](https://github.com/esp-cpp/emu-sdk) core: one file
-(`nes.core`, `genesis.core`, `gb.core` / `gbc.core`, `sms.core` / `gg.core`, `msx.core`, `doom.core`, `pico8.core`, `darkforces.core`, `mgs.core`), built apart from the firmware against a versioned API, which runs
+(`nes.core`, `genesis.core`, `gb.core` / `gbc.core`, `sms.core` / `gg.core`, `msx.core`, `doom.core`, `pico8.core`, `darkforces.core`, `mgs.core`, `tpm.core`), built apart from the firmware against a versioned API, which runs
 on any firmware build with that API's version (see
 [Core files on the SD card](#core-files-on-the-sd-card)).
 
@@ -128,7 +130,8 @@ Every core is a submodule ([esp-cpp/nofrendo](https://github.com/esp-cpp/nofrend
 [gnuboy](https://github.com/esp-cpp/gnuboy), [smsplus](https://github.com/esp-cpp/smsplus),
 [gwenesis](https://github.com/esp-cpp/gwenesis), [fmsx](https://github.com/esp-cpp/fmsx),
 [prboom](https://github.com/esp-cpp/prboom), [TheForceEngine](https://github.com/esp-cpp/TheForceEngine),
-[femto8](https://github.com/esp-cpp/femto8), [mgs_reversing](https://github.com/esp-cpp/mgs_reversing) with
+[femto8](https://github.com/esp-cpp/femto8), [mgs_reversing](https://github.com/esp-cpp/mgs_reversing) and
+[tpm-decomp](https://github.com/esp-cpp/tpm-decomp) with
 [psyz](https://github.com/esp-cpp/psyz)): the core plus its `port/` glue to
 `BoxEmu`, shared with [tab5-emu](https://github.com/esp-cpp/tab5-emu). Each
 `components/<core>/CMakeLists.txt` here is the board's wrapper for it
@@ -436,17 +439,17 @@ card, loaded into PSRAM when a game starts.
   (every core is an emulator-SDK core file, below); `core_overlay.py image`
   still writes `cores.json`, which lists the core files.
 - **Emulator-SDK cores:** NES, Genesis, Game Boy / Color, Master System /
-  Game Gear, MSX, Doom, PICO-8, Dark Forces and Metal Gear Solid are not in the firmware's link
+  Game Gear, MSX, Doom, PICO-8, Dark Forces, Metal Gear Solid and The Phantom Menace are not in the firmware's link
   at all. Their cores (the `sdk/` folders of `components/nes/nofrendo`,
   `components/genesis/gwenesis`, `components/gbc/gnuboy`,
   `components/sms/smsplus`, `components/msx/fmsx`, `components/doom/prboom`,
-  `components/pico8/femto8`, `components/darkforces/TheForceEngine` and
-  `components/mgs/mgs_reversing`) are
+  `components/pico8/femto8`, `components/darkforces/TheForceEngine`,
+  `components/mgs/mgs_reversing` and `components/tpm/tpm-decomp`) are
   built against the
   [emulator SDK](https://github.com/esp-cpp/emu-sdk) (`components/emu-sdk`)
   into a file per console: `nes.core`, `genesis.core`, `gb.core`, `gbc.core`,
   `sms.core`, `gg.core`, `msx.core`, `doom.core`, `pico8.core`,
-  `darkforces.core` and `mgs.core`, which call
+  `darkforces.core`, `mgs.core` and `tpm.core`, which call
   the firmware only through the SDK's versioned API: they run on any
   firmware with that API's version, whatever else changed. When a game starts, the firmware
   reads the file into PSRAM, links its imports and maps it at its own
@@ -606,6 +609,38 @@ What to expect:
 - 56 of the 96 stages have their own code in the decompilation, so the game
   cannot be finished yet.
 
+### The Phantom Menace setup
+
+Nothing of the game is in this repository: it needs an image of your own disc,
+the USA version, Rev 1 (`SLUS_008.84`), as the `.bin` of a bin/cue rip (raw
+2352-byte sectors, one track). Copy it to a folder `tpm/` on the card:
+
+```
+/sdcard/tpm/Star Wars - Episode I - The Phantom Menace (USA) (Rev 1).bin
+```
+
+and add a line to `metadata.csv` (the path names the game; there is no such file):
+
+```csv
+tpm/SLUS_008.84, boxart/tpm.jpg, Star Wars Episode I: The Phantom Menace
+```
+
+What to expect:
+
+- **Speed:** 20 to 29 drawn frames a second in the levels, 14 in Otoh Gunga; the
+  game's own limit is 30. When the drawing falls behind, frames are left out, so
+  that the game keeps its pace.
+  The movies play at their full 15.
+- **Saving:** in the game (START, Save Game). The memory card is the file
+  `saves/tpm_card1.mcd`, which PC emulators read, too. Save states work as well,
+  but they are the memory of the running program: another version of `tpm.core` or
+  of the firmware refuses them. Keep what matters on the memory card.
+- **Buttons:** by position, as on the PlayStation's pad: B is cross, A is circle, Y
+  is square, X is triangle.
+- **The shoulder buttons**: SELECT is a shift for them. SELECT + up or down runs,
+  SELECT + left or right steps to the side, SELECT + A / B is the next weapon and
+  the one before. SELECT by itself is SELECT, when it is let go.
+
 ### PICO-8 setup
 
 PICO-8 carts are plain `.p8` text files or `.p8.png` cartridge images. Put them
@@ -692,7 +727,7 @@ A checklist of what's implemented and what's still in progress.
 
 **Emulation**
 
-- [x] Auto-select emulator by ROM extension: NES, GB/GBC, SMS/GG, MSX, Genesis, Doom, Dark Forces, Metal Gear Solid, PICO-8
+- [x] Auto-select emulator by ROM extension: NES, GB/GBC, SMS/GG, MSX, Genesis, Doom, Dark Forces, Metal Gear Solid, The Phantom Menace, PICO-8
 - [x] On-demand core loading — every emulator and game loads at runtime with no reboot needed to switch games or systems
 - [x] Custom **dual-core Genesis** (gwenesis): 68000 + VDP on one ESP32-S3 core, sound unit (Z80 + YM2612 + PSG) on the other, for full-speed audio and gameplay
 - [x] Doom haptic feedback :rocket:
@@ -702,6 +737,7 @@ A checklist of what's implemented and what's still in progress.
 - [x] Dark Forces (The Force Engine port; software renderer with sound and music)
 - [x] Metal Gear Solid (native, from its decompilation)
 - [ ] Metal Gear Solid: save states
+- [x] Star Wars Episode I: The Phantom Menace (native, from its decompilation)
 - [ ] SNES emulator (WIP)
 
 **User interface**
@@ -749,7 +785,7 @@ and share the emulator cores, the USB link, `emulink` and the web console.
 | Chip | ESP32-S3, 2× Xtensa LX7 @ 240 MHz, PSRAM | ESP32-P4, 2× RISC-V @ 360 MHz, 32 MB PSRAM |
 | Screen | 2.4" 320x240 touch | 5" 1280x720 touch |
 | Controls | d-pad, A / B / X / Y, Start / Select, haptics | touch gamepad, USB gamepads / keyboards / mice |
-| Systems | NES, Game Boy / Color, Master System / Game Gear, Genesis, MSX, PICO-8, Doom, Dark Forces, Metal Gear Solid | everything on the left, plus SNES, GBA, ScummVM, Quake and native TPM and Jedi Knight |
+| Systems | NES, Game Boy / Color, Master System / Game Gear, Genesis, MSX, PICO-8, Doom, Dark Forces, Metal Gear Solid, The Phantom Menace | everything on the left, plus SNES, GBA, ScummVM, Quake and native Jedi Knight |
 | Web console | [esp-cpp.github.io/esp-box-emu](https://esp-cpp.github.io/esp-box-emu/) | [esp-cpp.github.io/tab5-emu](https://esp-cpp.github.io/tab5-emu/) |
 
 ## References and Inspiration

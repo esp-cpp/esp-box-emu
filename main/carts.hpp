@@ -30,6 +30,7 @@ extern "C" const char emu_sdk_core_size_doom[];
 extern "C" const char emu_sdk_core_size_pico8[];
 extern "C" const char emu_sdk_core_size_darkforces[];
 extern "C" const char emu_sdk_core_size_mgs[];
+extern "C" const char emu_sdk_core_size_tpm[];
 
 /// The emulator-SDK core files this firmware ships: {file name, size}. They
 /// go in the shared folder of core files (shared_core_folder()), where the
@@ -64,6 +65,9 @@ inline std::vector<std::pair<std::string, uint32_t>> sdk_core_files() {
 #endif
 #if defined(ENABLE_MGS)
       {"mgs.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_mgs))},
+#endif
+#if defined(ENABLE_TPM)
+      {"tpm.core", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(emu_sdk_core_size_tpm))},
 #endif
   };
 }
@@ -108,7 +112,8 @@ inline std::string shared_core_folder() { return std::string(BoxEmu::mount_point
 
 /// The cart of the emulator-SDK core file <core>.core in the shared core
 /// folder (sdk_cart.hpp), or nullptr with `error` set
-inline std::unique_ptr<Cart> make_sdk_cart(const char *core, const Cart::Config &config, std::string &error) {
+inline std::unique_ptr<Cart> make_sdk_cart(const char *core, const Cart::Config &config, std::string &error,
+                                           const SdkCart::Reasons &reasons = {}) {
   char path[64], why[200];
   snprintf(path, sizeof path, "%s/%s.core", shared_core_folder().c_str(), core);
   if (struct stat st; stat(path, &st) != 0) {
@@ -140,7 +145,7 @@ inline std::unique_ptr<Cart> make_sdk_cart(const char *core, const Cart::Config 
   carry_over_settings(*info);
   auto cart = std::make_unique<SdkCart>(config, *info);
   if (!cart->started()) {
-    error = cart->start_error();
+    error = cart->start_error(reasons);
     return nullptr; // (its destructor unloads the core)
   }
   return cart;
@@ -158,10 +163,15 @@ std::unique_ptr<Cart> make_cart(const RomInfo& info, std::shared_ptr<espp::Displ
     error = "Nothing on this device plays it.";
     return nullptr;
   }
+  SdkCart::Reasons reasons{};
+  if (core == "tpm") {
+    reasons = {.not_found = "It needs your disc: copy its image (the .bin) to the game's folder on the SD card.",
+               .unsupported = "Its disc image is not the one it needs: the USA version, Rev 1, a .bin of 2352-byte sectors."};
+  }
   return make_sdk_cart(core.c_str(), Cart::Config{
       .info = info,
       .copy_romdata = info.platform.load(),
       .display = display,
       .verbosity = espp::Logger::Verbosity::WARN
-    }, error);
+    }, error, reasons);
 }

@@ -41,3 +41,5 @@ pico8, PICO-8
 .p8.png, pico8, pico8
 # Metal Gear Solid (it reads the folder that is in: its disc's files)
 stage.dir, mgs, playstation
+# The Phantom Menace (it reads the disc image that is in the folder)
+slus_008.84, tpm, playstation

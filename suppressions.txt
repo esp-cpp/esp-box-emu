@@ -39,3 +39,4 @@ knownConditionTrueFalse:components/core_overlay/src/core_overlay.c
 *:components/pico8/femto8/*
 *:components/mgs/mgs_reversing/*
 *:components/mgs/psyz/*
+*:components/tpm/tpm-decomp/*
