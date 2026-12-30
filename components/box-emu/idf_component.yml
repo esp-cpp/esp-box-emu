@@ -5,6 +5,11 @@ dependencies:
   espp/adc: '>=1.5.1'
   espp/aw9523: '>=1.5.1'
   espp/button: '>=1.5.1'
+  # (not in a release yet: esp-cpp/espp#1053)
+  espp/dirty_regions:
+    git: https://github.com/esp-cpp/espp.git
+    path: components/dirty_regions
+    version: a82bed8918f841bbafa4f7470c1bdc198a82a873
   espp/drv2605: '>=1.5.1'
   # >=1.3.8: the I2S feed task waits for a whole block instead of padding a
   # partial one with silence (espp #845) -- needed for stutter-free Genesis audio

@@ -16,6 +16,7 @@ idf_component_register(
   "adc"
   "aw9523"
   "button"
+  "dirty_regions"
   "display"
   "display_drivers"
   "drv2605"

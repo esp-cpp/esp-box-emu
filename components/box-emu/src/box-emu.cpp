@@ -3,6 +3,7 @@
 #include <hal/usb_serial_jtag_ll.h>
 #include <soc/rtc_cntl_struct.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <thread>
@@ -569,6 +570,9 @@ bool BoxEmu::initialize_video() {
 }
 
 void BoxEmu::clear_screen() {
+  // (whatever is on the panel is not the last frame any more, even if the queue
+  // is full now: the next frame clears it then)
+  panel_unknown_ = true;
   static int buffer = 0;
   xQueueSend(video_queue_, &buffer, 10);
 }
@@ -918,43 +922,82 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
   static auto &box = Bsp::get();
   static const uint16_t *vram0 = (uint16_t*)box.vram0();
   static const uint16_t *vram1 = (uint16_t*)box.vram1();
+  // The strip that is made next. It is the other one only once something of it
+  // was sent: that is still on its way to the panel then.
   static uint16_t vram_index = 0; // has to be static so that it persists between calls
+  auto strip_buffer = [&]() { return const_cast<uint16_t *>(vram_index ? vram0 : vram1); };
   const int _x_offset = x_offset();
   const int _y_offset = y_offset();
   const uint16_t* _palette = palette();
   // the whole panel to 0, wherever the picture is
   auto clear_panel = [&]() {
     for (int y=0; y<lcd_height(); y+= num_lines_to_write) {
-      Pixel* _buf = (Pixel*)((uint32_t)vram0 * (vram_index ^ 0x01) + (uint32_t)vram1 * vram_index);
-      vram_index = vram_index ^ 0x01;
+      Pixel* _buf = reinterpret_cast<Pixel*>(strip_buffer());
+      vram_index ^= 0x01;
       int num_lines = std::min<int>(num_lines_to_write, lcd_height()-y);
       // memset the buffer to 0
       memset(_buf, 0, lcd_width() * num_lines * sizeof(Pixel));
       box.write_lcd_frame(0, y, lcd_width(), num_lines, reinterpret_cast<uint8_t*>(&_buf[0]));
     }
+    if (changes_) {
+      changes_->forget();
+    }
   };
   // special case: if _frame_ptr is null, then we ignore all palette, scaling,
   // etc. and simply fill the screen with 0
   if (_frame_ptr == nullptr) {
+    panel_unknown_ = false;
     clear_panel();
     return false;
   }
   // a picture of another size or place than the last one's: what that one drew
   // around it goes (here, not where the size is set: a frame of the old size
   // may still be on its way then)
-  if (const PictureBox picture{_x_offset, _y_offset, static_cast<int>(display_width_), static_cast<int>(display_height_)};
-      picture != drawn_box_) {
+  const PictureBox picture{_x_offset, _y_offset, static_cast<int>(display_width_), static_cast<int>(display_height_)};
+  if (panel_unknown_.exchange(false) || picture != drawn_box_) {
+    // (the changes of a picture that size)
+    if (!changes_ || picture[2] != drawn_box_[2] || picture[3] != drawn_box_[3]) {
+      changes_ = std::make_unique<espp::DirtyRegions>(espp::DirtyRegions::Config{
+          .width = picture[2], .height = picture[3], .strip_height = num_lines_to_write});
+    }
     clear_panel();
     drawn_box_ = picture;
   }
+  // Once a second one strip is sent as it is: if ever something is on the panel
+  // that should not be, it does not stay
+  if (const int strips = changes_->strips(); strips > 0 && frames_blitted_ % kFramesToAStripSent == 0) {
+    const int strip = (frames_blitted_ / kFramesToAStripSent) % strips;
+    changes_->forget(0, strip * num_lines_to_write, picture[2], num_lines_to_write);
+  }
+  // Of a strip (lines y and on of the picture), what is not on the panel yet
+  auto send_strip = [&](int y, int num_lines, uint16_t *pixels) {
+    const auto regions = changes_->take(y / num_lines_to_write, {pixels, display_width_ * num_lines});
+    if (regions.empty()) {
+      return;
+    }
+    auto send = [&](const espp::DirtyRegions::Region &region) {
+      box.write_lcd_frame(_x_offset + region.x, _y_offset + region.y, region.width, region.height,
+                          const_cast<uint8_t *>(region.bytes()));
+    };
+    // (the largest last: each waits for the one before to be on the panel, and
+    // the next strip is made while the last one is on its way)
+    const auto *largest = std::max_element(regions.begin(), regions.end(),
+                                           [](const auto &a, const auto &b) { return a.count() < b.count(); });
+    for (const auto &region : regions) {
+      if (&region != largest) {
+        send(region);
+      }
+    }
+    send(*largest);
+    vram_index ^= 0x01;
+  };
 
   if (is_native()) {
     if (has_palette()) {
       const bool palette_is_power_of_two = palette_size_ && ((palette_size_ & (palette_size_ - 1)) == 0);
       const size_t palette_mask = palette_size_ - 1;
       for (int y=0; y<display_height_; y+= num_lines_to_write) {
-        uint16_t* _buf = (uint16_t*)((uint32_t)vram0 * (vram_index ^ 0x01) + (uint32_t)vram1 * vram_index);
-        vram_index = vram_index ^ 0x01;
+        uint16_t* _buf = strip_buffer();
         int num_lines = std::min<int>(num_lines_to_write, display_height_-y);
         const uint8_t* _frame = (const uint8_t*)_frame_ptr;
         for (int i=0; i<num_lines; i++) {
@@ -981,13 +1024,12 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
             }
           }
         }
-        box.write_lcd_frame(_x_offset, y + _y_offset, display_width_, num_lines, reinterpret_cast<uint8_t*>(&_buf[0]));
+        send_strip(y, num_lines, _buf);
       }
     } else {
       // no palette
       for (int y=0; y<display_height_; y+= num_lines_to_write) {
-        uint16_t* _buf = (uint16_t*)((uint32_t)vram0 * (vram_index ^ 0x01) + (uint32_t)vram1 * vram_index);
-        vram_index = vram_index ^ 0x01;
+        uint16_t* _buf = strip_buffer();
         int num_lines = std::min<int>(num_lines_to_write, display_height_-y);
         const uint16_t* _frame = (const uint16_t*)_frame_ptr;
         for (int i=0; i<num_lines; i++) {
@@ -995,7 +1037,7 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
           uint16_t* dst = _buf + i * display_width_;
           std::memcpy(dst, src, display_width_ * sizeof(uint16_t));
         }
-        box.write_lcd_frame(_x_offset, y + _y_offset, display_width_, num_lines, reinterpret_cast<uint8_t*>(&_buf[0]));
+        send_strip(y, num_lines, _buf);
       }
     }
   } else {
@@ -1009,11 +1051,9 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
     const int max_x = display_width_;
     if (has_palette()) {
       for (int y=0; y<max_y; y+=num_lines_to_write) {
-        // each iteration of the loop, we swap the vram index so that we can
-        // write to the other buffer while the other one is being transmitted
+        // (one buffer is written while the other one is being transmitted)
         int i = 0;
-        uint16_t* _buf = (uint16_t*)((uint32_t)vram0 * (vram_index ^ 0x01) + (uint32_t)vram1 * vram_index);
-        vram_index = vram_index ^ 0x01;
+        uint16_t* _buf = strip_buffer();
         for (; i<num_lines_to_write; i++) {
           int _y = y+i;
           if (_y >= max_y) {
@@ -1033,16 +1073,14 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
             _buf[i*max_x + max_x - 1] = _palette[_frame[source_y*native_pitch_ + native_width_ - 1] % palette_size_];
           }
         }
-        box.write_lcd_frame(_x_offset, y + _y_offset, max_x, i, reinterpret_cast<uint8_t*>(&_buf[0]));
+        send_strip(y, i, _buf);
       }
     } else {
       // no palette
       for (int y=0; y<max_y; y+=num_lines_to_write) {
-        // each iteration of the loop, we swap the vram index so that we can
-        // write to the other buffer while the other one is being transmitted
+        // (one buffer is written while the other one is being transmitted)
         int i = 0;
-        uint16_t* _buf = (uint16_t*)((uint32_t)vram0 * (vram_index ^ 0x01) + (uint32_t)vram1 * vram_index);
-        vram_index = vram_index ^ 0x01;
+        uint16_t* _buf = strip_buffer();
         for (; i<num_lines_to_write; i++) {
           int _y = y+i;
           if (_y >= max_y) {
@@ -1062,7 +1100,7 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
             _buf[i*max_x + max_x - 1] = _frame[source_y*native_pitch_ + native_width_ - 1];
           }
         }
-        box.write_lcd_frame(_x_offset, y + _y_offset, max_x, i, reinterpret_cast<uint8_t*>(&_buf[0]));
+        send_strip(y, i, _buf);
       }
     }
   }

@@ -513,7 +513,11 @@ captured play session doubles as a profile:
   remove it.
 - `[display] lcd spi clock: N Hz` — the clock the LCD SPI device actually got
   (the ESP32-S3 can only divide 80 MHz by integers, so a 60 MHz request runs
-  at 40 MHz: 320×240×16bpp is ~31 ms per frame, the panel's ~31 fps ceiling).
+  at 40 MHz: all of 320×240×16bpp takes ~31 ms, which is ~31 frames a second).
+  So only what has changed since the last frame is sent, found with espp's
+  [`dirty_regions`](https://github.com/esp-cpp/espp/tree/main/components/dirty_regions):
+  games that stand still or move only some things show up to 60 frames a second,
+  ones that scroll all of the picture ~30, as before.
 
 Capture and summarise a session (performance PRs should include a before/after
 from the same game and the same ~1 minute of play):

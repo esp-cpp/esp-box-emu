@@ -318,7 +318,11 @@ protected:
       esp_task_wdt_reset(); // diagnostic watchdog: alive while the menu is up
 #endif
     }
-    // make sure to clear the screen before we resume the game
+    // make sure to clear the screen before we resume the game, once the menu
+    // has drawn its last (it closes from inside of LVGL's work)
+    {
+      std::lock_guard<std::recursive_mutex> lk(BoxEmu::lvgl_mutex());
+    }
     BoxEmu::get().clear_screen();
     // only run the post_menu if we are still running
     if (running_)
