@@ -56,6 +56,10 @@ public:
     if (started()) {
       core_.stop();
     }
+    // (one more that a core with tasks of its own has pushed until then, too; and
+    // nothing of the game stays on the panel, nor its record of what is there)
+    box.clear_screen();
+    box.wait_video_idle();
     box.palette(nullptr);
     // (its settings' labels and choices are the core's)
     emu::sdk::core_settings::close();

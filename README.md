@@ -517,7 +517,8 @@ captured play session doubles as a profile:
   So only what has changed since the last frame is sent, found with espp's
   [`dirty_regions`](https://github.com/esp-cpp/espp/tree/main/components/dirty_regions):
   games that stand still or move only some things show up to 60 frames a second,
-  ones that scroll all of the picture ~30, as before.
+  ones that scroll all of the picture ~30, as before (with a frame more of lag:
+  the next one is made while the last one is on its way).
 
 Capture and summarise a session (performance PRs should include a before/after
 from the same game and the same ~1 minute of play):

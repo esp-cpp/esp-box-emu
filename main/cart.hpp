@@ -305,7 +305,9 @@ protected:
       std::error_code ec;
       std::filesystem::remove(get_paused_image_path(), ec);
     }
-    // now resume the menu
+    // now resume the menu, once the game's last frame is on the panel (LVGL
+    // draws in the same buffers as the video task)
+    BoxEmu::get().wait_video_idle();
     menu_->resume();
     if (!notice.empty())
       menu_->show_notice(notice);

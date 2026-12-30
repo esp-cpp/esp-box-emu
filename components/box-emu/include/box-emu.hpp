@@ -203,8 +203,8 @@ public:
   /// Whether the video task still reads `frame`: queued, or being drawn. Its
   /// owner may write it again once this says no.
   bool frame_in_use(const void *frame) const;
-  /// Waits (up to `timeout_ms`) until the video task holds no frame: none
-  /// queued, none being drawn (e.g. before the memory of the last frame, or of
+  /// Waits (up to `timeout_ms`) until the video task is done: no frame queued,
+  /// none being drawn, nor the panel being cleared (e.g. before the memory of the last frame, or of
   /// the palette it is drawn with, goes away).
   void wait_video_idle(uint32_t timeout_ms = 100);
   /// Number of frames push_frame() has discarded because the video task was
@@ -299,7 +299,6 @@ protected:
   void detect();
 
   bool has_palette() const;
-  bool is_native() const;
   int x_offset() const;
   int y_offset() const;
   bool video_task_callback(std::mutex &m, std::condition_variable &cv, bool &task_notified);
@@ -491,6 +490,7 @@ protected:
   // mutex, so frame_in_use() sees a frame in one place or the other)
   mutable std::mutex video_frame_mutex_;
   std::atomic<const void *> drawing_frame_{nullptr};
+  std::atomic<bool> video_busy_{false}; ///< it draws a frame, or clears the panel
   std::atomic<uint32_t> frames_dropped_{0};
   std::atomic<bool> unlocked_{false};
   std::atomic<uint32_t> frames_blitted_{0};

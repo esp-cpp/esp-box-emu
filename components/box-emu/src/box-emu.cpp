@@ -623,7 +623,7 @@ bool BoxEmu::frame_in_use(const void *frame) const {
 
 void BoxEmu::wait_video_idle(uint32_t timeout_ms) {
   const int64_t end = esp_timer_get_time() + int64_t{timeout_ms} * 1000;
-  while (!(frame_slot_free() && drawing_frame_.load(std::memory_order_acquire) == nullptr) &&
+  while (!(frame_slot_free() && !video_busy_.load(std::memory_order_acquire)) &&
          esp_timer_get_time() < end) {
     vTaskDelay(1);
   }
@@ -877,10 +877,6 @@ bool BoxEmu::has_palette() const {
   return palette_ != nullptr;
 }
 
-bool BoxEmu::is_native() const {
-  return native_width_ == display_width_ && native_height_ == display_height_;
-}
-
 int BoxEmu::x_offset() const {
   return (Bsp::lcd_width()-display_width_)/2;
 }
@@ -902,7 +898,9 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
   }
   {
     std::lock_guard<std::mutex> lk(video_frame_mutex_);
+    video_busy_.store(true, std::memory_order_release); // (before the slot is free)
     if (xQueueReceive(video_queue_, &_frame_ptr, 0) != pdTRUE) {
+      video_busy_.store(false, std::memory_order_release);
       return false;
     }
     drawing_frame_.store(_frame_ptr, std::memory_order_release);
@@ -916,6 +914,7 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
       box.blit_cycles_.fetch_add(esp_cpu_get_cycle_count() - t0, std::memory_order_relaxed);
       box.frames_blitted_.fetch_add(1, std::memory_order_relaxed);
       box.drawing_frame_.store(nullptr, std::memory_order_release);
+      box.video_busy_.store(false, std::memory_order_release);
     }
   } blit_timer{*this, esp_cpu_get_cycle_count()};
   static constexpr int num_lines_to_write = num_rows_in_framebuffer;
@@ -926,8 +925,10 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
   // was sent: that is still on its way to the panel then.
   static uint16_t vram_index = 0; // has to be static so that it persists between calls
   auto strip_buffer = [&]() { return const_cast<uint16_t *>(vram_index ? vram0 : vram1); };
-  const int _x_offset = x_offset();
-  const int _y_offset = y_offset();
+  // (the size once: a game can set another one meanwhile, for its next frame)
+  const int width = display_width_, height = display_height_;
+  const int _x_offset = (static_cast<int>(lcd_width()) - width) / 2;
+  const int _y_offset = (static_cast<int>(lcd_height()) - height) / 2;
   const uint16_t* _palette = palette();
   // the whole panel to 0, wherever the picture is
   auto clear_panel = [&]() {
@@ -948,30 +949,33 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
   if (_frame_ptr == nullptr) {
     panel_unknown_ = false;
     clear_panel();
+    changes_.reset(); // (between two games it holds no memory)
     return false;
   }
   // a picture of another size or place than the last one's: what that one drew
   // around it goes (here, not where the size is set: a frame of the old size
   // may still be on its way then)
-  const PictureBox picture{_x_offset, _y_offset, static_cast<int>(display_width_), static_cast<int>(display_height_)};
+  const PictureBox picture{_x_offset, _y_offset, width, height};
   if (panel_unknown_.exchange(false) || picture != drawn_box_) {
-    // (the changes of a picture that size)
-    if (!changes_ || picture[2] != drawn_box_[2] || picture[3] != drawn_box_[3]) {
-      changes_ = std::make_unique<espp::DirtyRegions>(espp::DirtyRegions::Config{
-          .width = picture[2], .height = picture[3], .strip_height = num_lines_to_write});
+    if (picture[2] != drawn_box_[2] || picture[3] != drawn_box_[3]) {
+      changes_.reset(); // (another size)
     }
     clear_panel();
     drawn_box_ = picture;
   }
-  // Once a second one strip is sent as it is: if ever something is on the panel
-  // that should not be, it does not stay
+  if (!changes_) {
+    changes_ = std::make_unique<espp::DirtyRegions>(
+        espp::DirtyRegions::Config{.width = width, .height = height, .strip_height = num_lines_to_write});
+  }
+  // Now and then one strip is sent as it is, all of them in some ten seconds: if
+  // ever something is on the panel that should not be, it does not stay
   if (const int strips = changes_->strips(); strips > 0 && frames_blitted_ % kFramesToAStripSent == 0) {
     const int strip = (frames_blitted_ / kFramesToAStripSent) % strips;
-    changes_->forget(0, strip * num_lines_to_write, picture[2], num_lines_to_write);
+    changes_->forget(0, strip * num_lines_to_write, width, num_lines_to_write);
   }
   // Of a strip (lines y and on of the picture), what is not on the panel yet
   auto send_strip = [&](int y, int num_lines, uint16_t *pixels) {
-    const auto regions = changes_->take(y / num_lines_to_write, {pixels, display_width_ * num_lines});
+    const auto regions = changes_->take(y / num_lines_to_write, {pixels, static_cast<size_t>(width * num_lines)});
     if (regions.empty()) {
       return;
     }
@@ -992,20 +996,20 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
     vram_index ^= 0x01;
   };
 
-  if (is_native()) {
+  if (static_cast<int>(native_width_) == width && static_cast<int>(native_height_) == height) {
     if (has_palette()) {
       const bool palette_is_power_of_two = palette_size_ && ((palette_size_ & (palette_size_ - 1)) == 0);
       const size_t palette_mask = palette_size_ - 1;
-      for (int y=0; y<display_height_; y+= num_lines_to_write) {
+      for (int y=0; y<height; y+= num_lines_to_write) {
         uint16_t* _buf = strip_buffer();
-        int num_lines = std::min<int>(num_lines_to_write, display_height_-y);
+        int num_lines = std::min<int>(num_lines_to_write, height-y);
         const uint8_t* _frame = (const uint8_t*)_frame_ptr;
         for (int i=0; i<num_lines; i++) {
           const uint8_t* src = _frame + (y + i) * native_pitch_;
-          uint16_t* dst = _buf + i * display_width_;
+          uint16_t* dst = _buf + i * width;
           if (palette_is_power_of_two) {
             int j = 0;
-            for (; j + 7 < display_width_; j += 8) {
+            for (; j + 7 < width; j += 8) {
               dst[j + 0] = _palette[src[j + 0] & palette_mask];
               dst[j + 1] = _palette[src[j + 1] & palette_mask];
               dst[j + 2] = _palette[src[j + 2] & palette_mask];
@@ -1015,11 +1019,11 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
               dst[j + 6] = _palette[src[j + 6] & palette_mask];
               dst[j + 7] = _palette[src[j + 7] & palette_mask];
             }
-            for (; j < display_width_; j++) {
+            for (; j < width; j++) {
               dst[j] = _palette[src[j] & palette_mask];
             }
           } else {
-            for (int j = 0; j < display_width_; j++) {
+            for (int j = 0; j < width; j++) {
               dst[j] = _palette[src[j] % palette_size_];
             }
           }
@@ -1028,14 +1032,14 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
       }
     } else {
       // no palette
-      for (int y=0; y<display_height_; y+= num_lines_to_write) {
+      for (int y=0; y<height; y+= num_lines_to_write) {
         uint16_t* _buf = strip_buffer();
-        int num_lines = std::min<int>(num_lines_to_write, display_height_-y);
+        int num_lines = std::min<int>(num_lines_to_write, height-y);
         const uint16_t* _frame = (const uint16_t*)_frame_ptr;
         for (int i=0; i<num_lines; i++) {
           const uint16_t* src = _frame + (y + i) * native_pitch_;
-          uint16_t* dst = _buf + i * display_width_;
-          std::memcpy(dst, src, display_width_ * sizeof(uint16_t));
+          uint16_t* dst = _buf + i * width;
+          std::memcpy(dst, src, width * sizeof(uint16_t));
         }
         send_strip(y, num_lines, _buf);
       }
@@ -1043,12 +1047,12 @@ bool BoxEmu::video_task_callback(std::mutex &m, std::condition_variable& cv, boo
   } else {
     // we are scaling the screen (and possibly using a custom palette)
     // if we don't have a custom palette, we just need to scale/fill the frame
-    float inv_x_scale = (float)native_width_/display_width_;
-    float inv_y_scale = (float)native_height_/display_height_;
+    float inv_x_scale = (float)native_width_/width;
+    float inv_y_scale = (float)native_height_/height;
     // (the picture's rows only, below its top bar: past them are no more of the
     // frame's)
-    const int max_y = display_height_;
-    const int max_x = display_width_;
+    const int max_y = height;
+    const int max_x = width;
     if (has_palette()) {
       for (int y=0; y<max_y; y+=num_lines_to_write) {
         // (one buffer is written while the other one is being transmitted)
