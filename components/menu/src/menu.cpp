@@ -152,5 +152,5 @@ void Menu::update_slot_display() {
   const auto path = slot_image_callback_ ? slot_image_callback_() : std::string{};
   const bool ok = !path.empty() && emu_ui::load_screenshot(path.c_str(), frame_storage(BoxEmu::get().frame_buffer0()),
                                                            slot_image_desc_);
-  view_->set_slot_image(ok ? &slot_image_desc_ : nullptr);
+  view_->set_slot_image(ok ? &slot_image_desc_ : nullptr, !path.empty());
 }
