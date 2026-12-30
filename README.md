@@ -19,9 +19,10 @@
 > **Doom**, **Dark Forces**, **Metal Gear Solid** and **Star Wars Episode I: The
 > Phantom Menace** — on hardware you can 3D print and build yourself.
 
-![image](https://github.com/user-attachments/assets/209ed9aa-22f0-4ee0-9868-65abb1b64bbc)
-
-https://github.com/user-attachments/assets/2d3da6ea-2e80-42c3-bbd6-5a2c59601201
+<p align="center">
+  <img src="./images/hardware/handheld.webp" alt="The handheld filmed while it runs: the launcher goes through the consoles, then Sonic the Hedgehog 2 starts" width="35%">
+  <img src="./images/hardware/highlights.webp" alt="Highlights, a minute and a half: the launcher, games of every console, the pause menu with its save slots, Doom, Dark Forces, The Phantom Menace, Metal Gear Solid, the settings and a firmware update on the handheld" width="52%">
+</p>
 
 > [!TIP]
 > **Sister project: [tab5-emu](https://github.com/esp-cpp/tab5-emu)**, the
@@ -189,17 +190,24 @@ games' own resolution, scaled up.
 | <img src="./images/screenshots/sms-sonic.png" alt="Sonic the Hedgehog's first zone on the Master System core" width="100%"><br>**Master System**: Sonic the Hedgehog | <img src="./images/screenshots/gg-streets-of-rage-2.png" alt="Streets of Rage II's title screen on the Game Gear core" width="100%"><br>**Game Gear**: Streets of Rage II | <img src="./images/screenshots/msx-metal-gear-2.png" alt="Metal Gear 2's opening credits on the MSX core" width="100%"><br>**MSX**: Metal Gear 2: Solid Snake |
 | <img src="./images/screenshots/doom.png" alt="Doom's first level" width="100%"><br>**Doom** (PrBoom) | <img src="./images/screenshots/dark-forces.png" alt="Dark Forces' agent menu" width="100%"><br>**Dark Forces** (The Force Engine) | <img src="./images/screenshots/pico8-celeste.png" alt="Celeste on the PICO-8 core" width="100%"><br>**PICO-8**: Celeste |
 
-On the hardware:
+On the hardware (filmed: the picture is the running screen, set into a brighter
+exposure of the case):
 
-![image](https://github.com/user-attachments/assets/d867d5fa-4c22-42e3-b04f-1edd5288c5d2)
-![image](https://github.com/user-attachments/assets/ad892905-37d4-4e16-8d5f-a7ff8d2a2c52)
-![image](https://github.com/user-attachments/assets/b141daab-2cda-481c-98c2-980b012f177e)
+| | | |
+|:---:|:---:|:---:|
+| <img src="./images/hardware/links.jpg" alt="Link's Awakening DX on the handheld" width="100%"><br>**Game Boy Color**: Link's Awakening DX | <img src="./images/hardware/shantae.jpg" alt="Shantae on the handheld" width="100%"><br>**Game Boy Color**: Shantae | <img src="./images/hardware/toy.jpg" alt="Toy Story on the handheld" width="100%"><br>**Genesis**: Toy Story |
+| <img src="./images/hardware/doom.jpg" alt="Doom on the handheld" width="100%"><br>**Doom** (PrBoom) | <img src="./images/hardware/tpm.jpg" alt="The Phantom Menace on the handheld" width="100%"><br>**The Phantom Menace** | <img src="./images/hardware/mgs.jpg" alt="Metal Gear Solid on the handheld" width="100%"><br>**Metal Gear Solid** |
 
-![image](https://github.com/user-attachments/assets/d23659b6-10d4-4375-8017-675e156a1a4b)
+<details>
+<summary>Clips of earlier versions (with the old menus)</summary>
+
+https://github.com/user-attachments/assets/2d3da6ea-2e80-42c3-bbd6-5a2c59601201
 
 https://github.com/esp-cpp/esp-box-emu/assets/213467/3b77f6bd-4c42-417a-9eb7-a648f31b4008
 
 https://github.com/esp-cpp/esp-box-emu/assets/213467/a3d18d03-c6a1-4911-89d1-e18119e8cc03
+
+</details>
 
 ## The launcher
 
@@ -207,6 +215,12 @@ https://github.com/esp-cpp/esp-box-emu/assets/213467/a3d18d03-c6a1-4911-89d1-e18
   <img src="./images/screenshots/launcher.gif" alt="The esp-box-emu launcher: scrolling down the NES games, each with its boxart and save count, then right through the consoles (Game Boy, Game Boy Color, Master System), each in its own colors" width="32%">
   <img src="./images/screenshots/picker.png" alt="The console picker: a tile per console in its colors" width="32%">
   <img src="./images/screenshots/settings.png" alt="The settings screen: volume, mute, brightness, video, resume last save, haptic, test haptic and Genesis CPU" width="32%">
+</p>
+
+<p align="center">
+  <img src="./images/hardware/launcher.jpg" alt="The launcher on the handheld: the Game Boy Color games in their own colors, with their save counts, Mario Golf selected with its boxart" width="21%">
+  <img src="./images/hardware/settings.jpg" alt="The settings: volume, mute, brightness, video, resume last save, haptic, test haptic and USB drive" width="32%">
+  <img src="./images/hardware/pause.jpg" alt="The pause menu in a game: resume, save, load, slot, reset and quit, and the picture of the chosen save slot" width="32%">
 </p>
 
 - **Games by console**: the list is grouped by console, and each console
@@ -224,7 +238,7 @@ https://github.com/esp-cpp/esp-box-emu/assets/213467/a3d18d03-c6a1-4911-89d1-e18
   settings: volume, mute, brightness, video scaling (original, fit, fill),
   haptics, the SD card as a USB drive and resume last save.
 - **Pause menu** in game (the touch button or Start+Select): resume, save and
-  load up to 5 slots with screenshots, reset, quit, the same settings, and
+  load six slots with screenshots, reset, quit, the same settings, and
   the running core's own (the Genesis's 68000 clock: 125% removes most
   in-game slowdown).
 - **Damaged save states** are noticed before the game gets them, for example one
@@ -408,6 +422,10 @@ checks the image and restarts into it. Until then nothing about the running
 firmware changes, so an update that is cancelled, cut off or corrupted leaves
 it as it was. A new firmware that resets before it is up and running falls
 back to the slot it was updated from.
+
+<p align="center">
+  <img src="./images/hardware/update.jpg" alt="The handheld while it is updated: Updating firmware, 53 %, a progress bar, and the note to keep the USB cable connected" width="40%">
+</p>
 
 - **Quit a game first:** the emulator doesn't write its flash under one.
 - **Only images that can update themselves** go in this way (each one says so:
