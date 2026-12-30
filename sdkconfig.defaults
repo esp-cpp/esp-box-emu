@@ -42,6 +42,12 @@ CONFIG_ESP_TIMER_TASK_STACK_SIZE=8192
 # Doubling the I-cache helps all subsystems. Costs ~16KB of internal SRAM.
 CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
 
+# Data cache: 64KB in lines of 64 bytes (default 32KB, 32). The games' memory,
+# pictures and textures are in PSRAM, and a miss waits for it: the 3D games draw a
+# sixth to a quarter more frames. Costs 32KB of internal SRAM.
+CONFIG_ESP32S3_DATA_CACHE_64KB=y
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
+
 # Memory protection off: an emulator-SDK core's fast code (emu-sdk's
 # include/emu/fast.h) runs from internal RAM the loader writes, and with
 # protection on internal RAM is either writable (data) or executable (code),
