@@ -120,8 +120,10 @@ void Menu::on_action(emu_ui::PauseMenu::Action a) {
 }
 
 void Menu::update() {
+  std::lock_guard<std::recursive_mutex> lk(mutex_);
+  // (looked at with the mutex: pause() may have been waiting for it too, and
+  // nothing may be drawn over the game after that)
   if (!paused_) {
-    std::lock_guard<std::recursive_mutex> lk(mutex_);
     lv_task_handler();
   }
 }

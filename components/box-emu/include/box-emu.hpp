@@ -19,6 +19,7 @@
 #include "aw9523.hpp"
 #include "base_component.hpp"
 #include "button.hpp"
+#include "dirty_regions.hpp"
 #include "drv2605.hpp"
 #include "events.hpp"
 #include "high_resolution_timer.hpp"
@@ -195,14 +196,15 @@ public:
   void push_frame(const void* frame);
   /// True when the (single-slot) video queue is empty, i.e. a frame pushed now
   /// will be taken by the video task rather than discarded. The LCD path needs
-  /// ~31 ms per frame, so an emulator running faster than that can poll this at
-  /// frame start and skip rendering pixels for frames the panel can never show.
+  /// up to ~31 ms per frame (all of it has changed), so an emulator running
+  /// faster than that can poll this at frame start and skip rendering pixels for
+  /// frames the panel can never show.
   bool frame_slot_free() const;
   /// Whether the video task still reads `frame`: queued, or being drawn. Its
   /// owner may write it again once this says no.
   bool frame_in_use(const void *frame) const;
-  /// Waits (up to `timeout_ms`) until the video task holds no frame: none
-  /// queued, none being drawn (e.g. before the memory of the last frame, or of
+  /// Waits (up to `timeout_ms`) until the video task is done: no frame queued,
+  /// none being drawn, nor the panel being cleared (e.g. before the memory of the last frame, or of
   /// the palette it is drawn with, goes away).
   void wait_video_idle(uint32_t timeout_ms = 100);
   /// Number of frames push_frame() has discarded because the video task was
@@ -297,7 +299,6 @@ protected:
   void detect();
 
   bool has_palette() const;
-  bool is_native() const;
   int x_offset() const;
   int y_offset() const;
   bool video_task_callback(std::mutex &m, std::condition_variable &cv, bool &task_notified);
@@ -489,6 +490,7 @@ protected:
   // mutex, so frame_in_use() sees a frame in one place or the other)
   mutable std::mutex video_frame_mutex_;
   std::atomic<const void *> drawing_frame_{nullptr};
+  std::atomic<bool> video_busy_{false}; ///< it draws a frame, or clears the panel
   std::atomic<uint32_t> frames_dropped_{0};
   std::atomic<bool> unlocked_{false};
   std::atomic<uint32_t> frames_blitted_{0};
@@ -498,6 +500,12 @@ protected:
   /// another one clears the panel first)
   using PictureBox = std::array<int, 4>;
   PictureBox drawn_box_{};
+  /// What of a frame is not on the panel yet: only that is sent, as all of it
+  /// takes 31 ms (the video task's)
+  std::unique_ptr<espp::DirtyRegions> changes_{nullptr};
+  static constexpr int kFramesToAStripSent = 50; ///< changed or not, as one strip takes 4 ms
+  /// something else was drawn on the panel (the menu): cleared before the next frame
+  std::atomic<bool> panel_unknown_{false};
 
   size_t display_width_{Bsp::lcd_width()};
   size_t display_height_{Bsp::lcd_height()};

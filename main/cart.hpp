@@ -305,7 +305,9 @@ protected:
       std::error_code ec;
       std::filesystem::remove(get_paused_image_path(), ec);
     }
-    // now resume the menu
+    // now resume the menu, once the game's last frame is on the panel (LVGL
+    // draws in the same buffers as the video task)
+    BoxEmu::get().wait_video_idle();
     menu_->resume();
     if (!notice.empty())
       menu_->show_notice(notice);
@@ -318,7 +320,11 @@ protected:
       esp_task_wdt_reset(); // diagnostic watchdog: alive while the menu is up
 #endif
     }
-    // make sure to clear the screen before we resume the game
+    // make sure to clear the screen before we resume the game, once the menu
+    // has drawn its last (it closes from inside of LVGL's work)
+    {
+      std::lock_guard<std::recursive_mutex> lk(BoxEmu::lvgl_mutex());
+    }
     BoxEmu::get().clear_screen();
     // only run the post_menu if we are still running
     if (running_)

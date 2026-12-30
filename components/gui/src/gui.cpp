@@ -115,8 +115,10 @@ void Gui::show_notice(const std::string &text) {
 }
 
 void Gui::update() {
-  if (paused_) return;
   std::lock_guard<std::recursive_mutex> lk(mutex_);
+  // (looked at with the mutex: pause() may have been waiting for it too, and
+  // nothing may be drawn over the game after that)
+  if (paused_) return;
   apply_update_view();
   // follow a USB drive hand-over made elsewhere (the USB link's test control)
   const bool on = BoxEmu::get().is_usb_enabled();
