@@ -238,7 +238,7 @@ https://github.com/esp-cpp/esp-box-emu/assets/213467/a3d18d03-c6a1-4911-89d1-e18
   settings: volume, mute, brightness, video scaling (original, fit, fill),
   haptics, the SD card as a USB drive and resume last save.
 - **Pause menu** in game (the touch button or Start+Select): resume, save and
-  load up to 5 slots with screenshots, reset, quit, the same settings, and
+  load six slots with screenshots, reset, quit, the same settings, and
   the running core's own (the Genesis's 68000 clock: 125% removes most
   in-game slowdown).
 - **Damaged save states** are noticed before the game gets them, for example one
