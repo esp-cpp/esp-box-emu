@@ -21,7 +21,7 @@
 
 <p align="center">
   <img src="./images/hardware/handheld.webp" alt="The handheld filmed while it runs: the launcher goes through the consoles, then Sonic the Hedgehog 2 starts" width="35%">
-  <img src="./images/hardware/highlights.webp" alt="Super Mario Bros., Shantae, Sonic the Hedgehog 3, the pause menu with its save slots, The Phantom Menace and Metal Gear Solid on the handheld" width="52%">
+  <img src="./images/hardware/highlights.webp" alt="Highlights, a minute and a half: the launcher, games of every console, the pause menu with its save slots, Doom, Dark Forces, The Phantom Menace, Metal Gear Solid, the settings and a firmware update on the handheld" width="52%">
 </p>
 
 > [!TIP]
@@ -218,7 +218,7 @@ https://github.com/esp-cpp/esp-box-emu/assets/213467/a3d18d03-c6a1-4911-89d1-e18
 </p>
 
 <p align="center">
-  <img src="./images/hardware/launcher.jpg" alt="The launcher on the handheld: the NES games with their save counts, Super Mario Bros. 3 selected with its boxart" width="21%">
+  <img src="./images/hardware/launcher.jpg" alt="The launcher on the handheld: the Game Boy Color games in their own colors, with their save counts, Mario Golf selected with its boxart" width="21%">
   <img src="./images/hardware/settings.jpg" alt="The settings: volume, mute, brightness, video, resume last save, haptic, test haptic and USB drive" width="32%">
   <img src="./images/hardware/pause.jpg" alt="The pause menu in a game: resume, save, load, slot, reset and quit, and the picture of the chosen save slot" width="32%">
 </p>
@@ -424,7 +424,7 @@ it as it was. A new firmware that resets before it is up and running falls
 back to the slot it was updated from.
 
 <p align="center">
-  <img src="./images/hardware/update.jpg" alt="The handheld while it is updated: Updating firmware, 59 %, a progress bar, and the note to keep the USB cable connected" width="40%">
+  <img src="./images/hardware/update.jpg" alt="The handheld while it is updated: Updating firmware, 53 %, a progress bar, and the note to keep the USB cable connected" width="40%">
 </p>
 
 - **Quit a game first:** the emulator doesn't write its flash under one.
