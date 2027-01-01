@@ -169,13 +169,15 @@ extern "C" void app_main(void) {
 
   auto display = BoxEmu::Bsp::get().display();
 
-  // initialize the gui
-  Gui gui({
+  // initialize the gui. (Not on this stack: it is 19 KB, most of it the box art's
+  // decoder, and the stack is internal RAM, which the games need)
+  const auto gui_memory = std::make_unique<Gui>(Gui::Config{
       .play_haptic = [&emu]() { emu.play_haptic_effect(); },
       .set_waveform = [&emu](uint8_t waveform) { emu.set_haptic_effect(waveform); },
       .save_dir = Cart::save_dir(),
       .log_level = espp::Logger::Verbosity::WARN
     });
+  Gui &gui = *gui_memory;
 
   // the USB link's services (core dump, system, monitor) and the test control
   // (see tools/emulink); its requests for the launcher / the game run here, on
