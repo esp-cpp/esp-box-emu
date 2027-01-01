@@ -27,8 +27,9 @@
 > [!TIP]
 > **Sister project: [tab5-emu](https://github.com/esp-cpp/tab5-emu)**, the
 > same launcher, cores and web console on the M5Stack Tab5 (ESP32-P4, 5"
-> 1280x720), which adds the Super Nintendo, the Game Boy Advance, ScummVM
-> and native ports of Jedi Knight and Quake.
+> 1280x720), which adds the Super Nintendo, the Game Boy Advance, the Sega
+> 32X, ScummVM, a PC for Windows 95 games and native ports of Jedi Knight and
+> Quake.
 > The two share their emulator cores, web console and USB link as
 > submodules, so a fix in one reaches the other. See
 > [The esp-cpp handhelds](#the-esp-cpp-handhelds).
@@ -82,8 +83,9 @@ interface with boxart, save states, and settings.
   file extension.
 - 💾 **Load from SD** — keep ROMs, boxart, and save states on a micro-SD card,
   and mount the card over USB-C as a mass-storage drive (TinyUSB MSC).
-- 💤 **Save anywhere** — up to 5 save slots per game, each with an
-  auto-generated screenshot shown in the load menu.
+- 💤 **Save anywhere** — six save slots per game, each with an
+  auto-generated screenshot shown in the pause menu. A game goes on from your
+  last one when you start it again.
 - 🔋 **Portable** — 1000 mAh LiPo battery with USB-C charging.
 - 📳 **Haptics** — LRA haptic feedback (DRV2605), including in-game effects in
   Doom (weapon fire, taking damage, pickups, and more).
@@ -397,7 +399,9 @@ submodules with:
 git submodule update --init --recursive
 ```
 
-Then build, flash, and open the serial monitor with [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/index.html):
+Then build, flash, and open the serial monitor with
+[ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/index.html)
+v6.1:
 
 ```sh
 idf.py -p PORT flash monitor
@@ -411,6 +415,19 @@ bootloader and partition table included, from your build's files.
 
 Replace `PORT` with your board's serial port. To exit the monitor, type
 `Ctrl-]`.
+
+**After pulling a newer version**, update the submodules and delete `sdkconfig`
+before you build:
+
+```sh
+git pull && git submodule update --init --recursive
+rm -f sdkconfig    # made anew from sdkconfig.defaults
+```
+
+ESP-IDF keeps an `sdkconfig` that is there, so changed defaults would not reach your
+build. Memory is the first to suffer: with the main task's stack of an older version,
+for example, the games have 10 KB less of the fast RAM, and save states of Metal Gear
+Solid and The Phantom Menace are refused.
 
 ### Updates over USB
 
@@ -472,7 +489,9 @@ card, loaded into PSRAM when a game starts.
   firmware with that API's version, whatever else changed. When a game starts, the firmware
   reads the file into PSRAM, links its imports and maps it at its own
   addresses ([main/sdk_cart.hpp](main/sdk_cart.hpp), [main/sdk_host.cpp](main/sdk_host.cpp));
-  a core's hot code and data go to internal RAM while there is room. It
+  a core's hot code and data go to internal RAM while there is room. The
+  PSRAM need not be in one piece: small blocks that stay after a game used to
+  keep the biggest core, Metal Gear Solid's 1.6 MB, from starting. It
   gives the memory back when the game ends. A core's own settings appear in
   the pause menu, and their values are kept in `core_settings/<core>.txt` on
   the card. On the card they are shared: `/sdcard/cores/<core>.core`,
@@ -509,16 +528,11 @@ captured play session doubles as a profile:
   block above a threshold (labelled with the task whose stack it is), each
   registered heap region's used/free/largest, and every task's stack high-water
   mark (`stack_free_min`, repeated at quit after a full play session).
-- `core_overlay: CORE: N KB of code loaded in N ms: read in N ms, CRC N ms (N KB of PSRAM, N constructors)`
-  / `core_overlay: CORE: unloaded` — the game cores' code overlay
-  (`components/core_overlay`): every core's code is linked at one address and
-  only the running core's is in PSRAM (the rest of the firmware's code is
-  copied into PSRAM at boot), read from its file on the SD card when the game
-  starts ([core files](#core-files-on-the-sd-card)). At boot
-  `core_overlay: N of N core files ready in /sdcard/cores/...` says whether
-  they are all there. The build prints each core's code size
-  (`core_overlay: N KB of core code in N core files ...`) and fails if
-  resident code or data reaches into the overlay.
+- `emu-sdk: CORE (SDK N.N): N KB image + N KB bss, read N ms, CRC N ms, N imports ...` /
+  `emu-sdk: CORE: unloaded (N KB back to the heap)` — a game's core, read from its
+  file on the SD card when the game starts ([core files](#core-files-on-the-sd-card)).
+  A second line, `emu-sdk: CORE: fast code N B at 0x... (internal ...)`, says where its
+  hot code went, and how much fast internal RAM was free before and after.
 - `[genesis mem] NAME: N bytes -> INTERNAL|PSRAM` — where each big emulator
   buffer landed (the Genesis gets noticeably slower when its hot buffers fall
   back to PSRAM).
@@ -752,11 +766,10 @@ A checklist of what's implemented and what's still in progress.
 - [x] Custom **dual-core Genesis** (gwenesis): 68000 + VDP on one ESP32-S3 core, sound unit (Z80 + YM2612 + PSG) on the other, for full-speed audio and gameplay
 - [x] Doom haptic feedback :rocket:
 - [x] Save state (with automatic save-screenshot creation to the SD card)
-- [x] Load state — up to 5 slots per game, with save-screenshot previews
+- [x] Load state — six slots per game, with save-screenshot previews, and a word when a file is damaged
 - [x] Shared-memory system so many emulators can be built in together while keeping their hot state in fast internal RAM
 - [x] Dark Forces (The Force Engine port; software renderer with sound and music)
-- [x] Metal Gear Solid (native, from its decompilation)
-- [ ] Metal Gear Solid: save states
+- [x] Metal Gear Solid (native, from its decompilation), with save states
 - [x] Star Wars Episode I: The Phantom Menace (native, from its decompilation)
 - [ ] SNES emulator (WIP)
 
@@ -775,7 +788,7 @@ A checklist of what's implemented and what's still in progress.
 
 - [x] Emulator framebuffers in SPIRAM, with queued screen transfers for maximum draw speed
 - [x] Video scaling with ORIGINAL, FIT, and FILL display modes
-- [x] Audio output over I2S via the es8311 codec ([codec component](./components/codec))
+- [x] Audio output over I2S via the es8311 codec (espp's [`codec`](https://github.com/esp-cpp/espp/tree/main/components/codec))
 - [x] Mute button toggles audio while a ROM is running
 - [x] Haptic feedback via a DRV2605-driven LRA
 - [ ] Decorative graphics in the black borders during NES / GB/C emulation (WIP)
@@ -784,9 +797,9 @@ A checklist of what's implemented and what's still in progress.
 
 - [x] micro-SD (FAT) filesystem over SPI
 - [x] TinyUSB MSC device to expose the SD card to an attached USB host
-- [x] Memory-mapping of the selected ROM from storage into a raw data partition (SPI flash)
+- [x] The selected ROM is read from the card into PSRAM
 - [x] D-pad + A/B/X/Y + Start/Select input (MCP23x17 on v0 hardware, AW9523 on v1)
-- [x] Touchscreen input ([tt21100 component](./components/tt21100))
+- [x] Touchscreen input (espp's [`tt21100`](https://github.com/esp-cpp/espp/tree/main/components/tt21100) and [`gt911`](https://github.com/esp-cpp/espp/tree/main/components/gt911))
 
 **Hardware**
 
@@ -805,7 +818,7 @@ and share the emulator cores, the USB link, `emulink` and the web console.
 | Chip | ESP32-S3, 2× Xtensa LX7 @ 240 MHz, PSRAM | ESP32-P4, 2× RISC-V @ 360 MHz, 32 MB PSRAM |
 | Screen | 2.4" 320x240 touch | 5" 1280x720 touch |
 | Controls | d-pad, A / B / X / Y, Start / Select, haptics | touch gamepad, USB gamepads / keyboards / mice |
-| Systems | NES, Game Boy / Color, Master System / Game Gear, Genesis, MSX, PICO-8, Doom, Dark Forces, Metal Gear Solid, The Phantom Menace | everything on the left, plus SNES, GBA, ScummVM, Quake and native Jedi Knight |
+| Systems | NES, Game Boy / Color, Master System / Game Gear, Genesis, MSX, PICO-8, Doom, Dark Forces, Metal Gear Solid, The Phantom Menace | everything on the left, plus SNES, GBA, Sega 32X, ScummVM, a Windows 95 PC, and native Jedi Knight and Quake |
 | Web console | [esp-cpp.github.io/esp-box-emu](https://esp-cpp.github.io/esp-box-emu/) | [esp-cpp.github.io/tab5-emu](https://esp-cpp.github.io/tab5-emu/) |
 
 ## References and Inspiration
