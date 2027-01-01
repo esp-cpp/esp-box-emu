@@ -208,8 +208,16 @@ bool BoxEmu::initialize_memory() {
   }
 
   logger_.info("Initializing memory (romdata)");
-  // allocate memory for the ROM and make sure it's on the SPIRAM
-  romdata_ = (uint8_t*)heap_caps_malloc(memory_size, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+  // allocate memory for the ROM and make sure it's on the SPIRAM. At a full MB:
+  // a core may keep its game's memory there (Metal Gear Solid), and its save
+  // states only load with that where it was, whatever this firmware's own size.
+  // And the room that leaves before it is the one that small blocks get first:
+  // those that stay after a game don't cut up the large one after it
+  static constexpr size_t alignment = 1024 * 1024;
+  romdata_ = (uint8_t*)heap_caps_aligned_alloc(alignment, memory_size, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+  if (romdata_ == nullptr) {
+    romdata_ = (uint8_t*)heap_caps_malloc(memory_size, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+  }
   if (romdata_ == nullptr) {
     logger_.error("Couldn't allocate memory for ROM!");
     return false;

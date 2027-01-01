@@ -118,7 +118,7 @@ that removes the frame-rate cap for maximum speed.
 | MSX 1 / 2 | [fmsx](https://fms.komkon.org/fMSX/) ¹ | — | D-Pad / A / B (fire buttons); Start = F1 (pause in Konami games); Select = on-screen keyboard; Y = fMSX menu |
 | Doom | [prboom](https://prboom.sourceforge.net/) ¹ | — | Full speed with audio **and haptic feedback** |
 | Dark Forces | [The Force Engine](https://theforceengine.github.io/) (via [BSzili's Amiga port](https://github.com/BSzili/TheForceEngine/tree/amiga)) ¹ | — | Software renderer, iMuse sound effects and OPL3 music; see [Dark Forces setup](#dark-forces-setup) |
-| Metal Gear Solid (PlayStation) | [mgs_reversing](https://github.com/FoxdieTeam/mgs_reversing) + [psyz](https://github.com/Xeeynamo/psyz), native ¹ | — | Its decompiled code, compiled for this chip: no emulator. 12 to 24 frames a second of the game's 30, with music and speech; no save states yet, the game's own saves work; see [Metal Gear Solid setup](#metal-gear-solid-setup) |
+| Metal Gear Solid (PlayStation) | [mgs_reversing](https://github.com/FoxdieTeam/mgs_reversing) + [psyz](https://github.com/Xeeynamo/psyz), native ¹ | — | Its decompiled code, compiled for this chip: no emulator. 12 to 24 frames a second of the game's 30, with music and speech; save states, and the game's own saves; see [Metal Gear Solid setup](#metal-gear-solid-setup) |
 | Star Wars Episode I: The Phantom Menace (PlayStation) | [tpm-decomp](https://github.com/esp-cpp/tpm-decomp) + [psyz](https://github.com/Xeeynamo/psyz), native ¹ | — | Its decompiled code, compiled for this chip; Sony's libraries are read from your disc image and interpreted. 20 to 29 frames a second of the game's 30, with sound, music, speech and the movies; save states; see [The Phantom Menace setup](#the-phantom-menace-setup) |
 | PICO-8 | [femto8](https://github.com/benbaker76/femto8) ¹ | — | `.p8` and `.p8.png` carts; D-Pad, A/Y = O, B/X = X, START = PICO-8 pause menu; save states; cartdata saves to `pico8/cdata/`; see [PICO-8 setup](#pico-8-setup) |
 
@@ -616,7 +616,9 @@ What to expect:
   heavy scenes. The game's own limit is 30.
 - **Saving:** in the game, by calling Mei Ling on the codec (SELECT, 140.96). The
   memory card is the file `saves/mgs_card1.mcd`, which PC emulators read, too.
-  Save states do not work yet; the pause menu says so.
+  Save states work as well, but they are the memory of the running program:
+  another version of `mgs.core` refuses them. Keep what matters on the memory
+  card.
 - **Buttons:** by position, as on the PlayStation's pad: B is cross (crouch), A is
   circle (punch), Y is square (weapon), X is triangle (look around). In its menus
   START or A confirms and B goes back.
@@ -651,8 +653,8 @@ What to expect:
   The movies play at their full 15.
 - **Saving:** in the game (START, Save Game). The memory card is the file
   `saves/tpm_card1.mcd`, which PC emulators read, too. Save states work as well,
-  but they are the memory of the running program: another version of `tpm.core` or
-  of the firmware refuses them. Keep what matters on the memory card.
+  but they are the memory of the running program: another version of `tpm.core`
+  refuses them. Keep what matters on the memory card.
 - **Buttons:** by position, as on the PlayStation's pad: B is cross, A is circle, Y
   is square, X is triangle.
 - **The shoulder buttons**: SELECT is a shift for them. SELECT + up or down runs,
