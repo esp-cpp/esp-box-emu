@@ -416,15 +416,16 @@ bootloader and partition table included, from your build's files.
 Replace `PORT` with your board's serial port. To exit the monitor, type
 `Ctrl-]`.
 
-**After pulling a newer version**, update the submodules and delete `sdkconfig`
-before you build:
+**After pulling a newer version**, update the submodules and delete two files that
+ESP-IDF made for the old one, before you build:
 
 ```sh
 git pull && git submodule update --init --recursive
-rm -f sdkconfig    # made anew from sdkconfig.defaults
+rm -f sdkconfig dependencies.lock    # made anew: the settings, the components' versions
 ```
 
-ESP-IDF keeps an `sdkconfig` that is there, so changed defaults would not reach your
+ESP-IDF keeps them if they are there. With the old `dependencies.lock`, some of espp's
+parts would stay old. With the old `sdkconfig`, changed defaults would not reach your
 build. Memory is the first to suffer: with the main task's stack of an older version,
 for example, the games have 10 KB less of the fast RAM, and save states of Metal Gear
 Solid and The Phantom Menace are refused.
