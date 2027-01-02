@@ -80,9 +80,9 @@ jobs:
           built() { [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs" --jq '.jobs[] | select(.name == "build") | .conclusion')" = success ]; }
           if [ -z "${RUN_ID:-}" ] || ! built "$RUN_ID"; then
             RUN_ID=
-            for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow package_main.yml --status completed --limit 100 \
-                          --json databaseId,event,headBranch \
-                          --jq '[.[] | select(.event == "release" or (.event == "push" and .headBranch == "main"))][:10][].databaseId'); do
+            # (main's last ones and the last releases', the newest first: run ids go up)
+            runs() { gh run list --repo "$GITHUB_REPOSITORY" --workflow package_main.yml --status completed --limit 10 --json databaseId --jq '.[].databaseId' "$@"; }
+            for id in $({ runs --event push --branch main; runs --event release; } | sort -rn); do
               if built "$id"; then RUN_ID=$id; break; fi
             done
           fi
