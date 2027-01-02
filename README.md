@@ -632,8 +632,8 @@ What to expect:
 - **Saving:** in the game, by calling Mei Ling on the codec (SELECT, 140.96). The
   memory card is the file `saves/mgs_card1.mcd`, which PC emulators read, too.
   Save states work as well, but they are the memory of the running program:
-  another version of `mgs.core` refuses them. Keep what matters on the memory
-  card.
+  another version of `mgs.core` refuses them. (An update that leaves this core as
+  it was leaves them usable.) Keep what matters on the memory card.
 - **Buttons:** by position, as on the PlayStation's pad: B is cross (crouch), A is
   circle (punch), Y is square (weapon), X is triangle (look around). In its menus
   START or A confirms and B goes back.
@@ -669,7 +669,8 @@ What to expect:
 - **Saving:** in the game (START, Save Game). The memory card is the file
   `saves/tpm_card1.mcd`, which PC emulators read, too. Save states work as well,
   but they are the memory of the running program: another version of `tpm.core`
-  refuses them. Keep what matters on the memory card.
+  refuses them. (An update that leaves this core as it was leaves them usable.)
+  Keep what matters on the memory card.
 - **Buttons:** by position, as on the PlayStation's pad: B is cross, A is circle, Y
   is square, X is triangle.
 - **The shoulder buttons**: SELECT is a shift for them. SELECT + up or down runs,
