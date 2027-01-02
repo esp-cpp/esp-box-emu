@@ -96,7 +96,7 @@ interface with boxart, save states, and settings.
 - 🌐 **Web console** — plug into a computer and Chrome or Edge offers a control
   panel: watch and play the screen, manage games and boxart, browse the SD
   card, change settings, and update the firmware, with nothing to install. Its
-  **Full flash** writes the latest main build from the browser, Android
+  **Full flash** writes the newest published build from the browser, Android
   included.
 - 🛠️ **Fully open hardware** — 3D-printable GBC-style case and an open PCB
   (Fusion/Eagle **and** [atopile](https://atopile.io) + [KiCad](https://kicad.org)),
@@ -268,17 +268,19 @@ published with every release.
 
 Or flash it from the browser, with nothing to download: open the
 [web console](https://esp-cpp.github.io/esp-box-emu/) in Chrome or Edge (on a
-desktop or Android) and use its **Full flash** tab. That writes the latest main
-build. A box without this firmware yet goes into download mode when you hold its
+desktop or Android) and use its **Full flash** tab. That writes the newest
+published build and copies the game cores to the SD card. A box without this firmware yet goes into download mode when you hold its
 BOOT button while resetting it.
 
 Then [set up a micro-SD card](#roms-and-sd-card-setup) with your ROMs and you're
-ready to play. The emulators' code lives on the card too, in files made for
-the firmware you flashed ([core files](#core-files-on-the-sd-card)). The web
-console's Full flash copies them itself. After the programmer, connect the
-web console once and use its System tab's **Core files**: choose the `cores`
-folder from the release's `firmware-binaries.zip`. Or copy that folder by
-hand.
+ready to play. The emulators' code lives on the card too
+([core files](#core-files-on-the-sd-card)). The web console's Full flash copies
+it itself. After the programmer, connect the web console once: its System tab
+copies the cores (**Core files**), or brings the newest firmware with them
+(**Update firmware**). Or copy the `cores` folder from the release's
+`firmware-binaries.zip` to the card by hand.
+
+Later updates are one click: **Update firmware** on the web console's System tab.
 
 ## Web Console
 
@@ -317,18 +319,17 @@ What you can do from each tab:
   and it's saved to the card a moment later.
 - 🔧 **System**: chip, flash, PSRAM, heap, ESP-IDF version, OTA state and the
   services on the link; restart the emulator (or into download mode for
-  `idf.py flash`), and **Update firmware**, which opens the espp OTA console
-  to send a new `build/esp-box-emu.bin`: the emulator takes it while it runs
-  and shows the progress on the box's screen (a box still on the older
-  partition table restarts into its updater first). **Core files** checks
-  that the running firmware's game core files are on the SD card and copies
-  them, from the published build or a build's `cores` folder (the Dashboard
-  says when some are missing).
+  `idf.py flash`), and **Update firmware**, which sends the newest published
+  build to the running emulator and copies its game cores to the SD card: one
+  click, under a minute, no file to pick. **My own build** takes your
+  `build/esp-box-emu.bin`. **Core files** checks that the running firmware's
+  game core files are on the SD card and copies them, from the published build
+  or a build's `cores` folder (the Dashboard says when some are missing).
 - 🧰 **Full flash**: writes a whole build through the ROM download mode
   (esptool-js): bootloader, partition table, OTA data and the emulator. The
-  images are the latest main build, which the Pages workflow publishes next to
-  the page, or your own build's files. The page restarts the box into download
-  mode, then you pick its port.
+  images are the newest published build (a release, or a later build of main),
+  which the Pages workflow puts next to the page, or your own build's files. The
+  page restarts the box into download mode, then you pick its port.
   - A box that no longer starts can be flashed too, without a connection.
   - On Android the port is opened over WebUSB, since Android's Web Serial
     does not list it.
@@ -510,8 +511,8 @@ card, loaded into PSRAM when a game starts.
     deletes other builds' folders after it.
   - `emulink cores <build folder>` does the same for the firmware already
     running (after `idf.py flash`).
-  - The web console's System tab, and its Full flash of the published build,
-    do it from the browser.
+  - The web console's **Update firmware** and **Full flash** bring the published
+    build's along, and its System tab copies them by themselves.
   - By hand: copy `build/cores/*.bin` to the folder that `emulink status`
     names as `cores.dir`, and `build/cores/*.core` to `cores.shared_dir`
     (`/sdcard/cores`).

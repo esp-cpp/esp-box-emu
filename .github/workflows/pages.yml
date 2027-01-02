@@ -3,8 +3,9 @@ name: Web console (GitHub Pages)
 # The Emulator Console (web/, from the emulink submodule): the page the
 # firmware advertises as its WebUSB landing page (esp-cpp.github.io/<repo>/).
 #
-# Next to it, firmware/latest/ holds the latest main build's flash images and
-# a manifest.json for the console's Full flash:
+# Next to it, firmware/latest/ holds the newest build's flash images (a push to
+# main's, or a release's) and a manifest.json, for the console's Update firmware
+# and Full flash:
 #   {version, project, chip, commit, built, files: [{offset, path, role}], cores}
 # cores (when the build has them): the game core files the app loads from the
 # SD card, published in firmware/latest/cores/ for the console to copy there:
@@ -18,8 +19,10 @@ name: Web console (GitHub Pages)
 # the images are published here.
 #
 # Runs when the console changes, by hand, and after each "Build and Package
-# Main" of a push to main whose firmware was built (so the published firmware
-# follows main; the desktop programmers' packaging may fail or get no runner).
+# Main" of a push to main or of a release whose firmware was built (so the
+# published firmware follows main, and is the release, by its version, from the
+# release to the next push; the desktop programmers' packaging may fail or get
+# no runner).
 #
 # Needs Settings -> Pages -> Source: GitHub Actions.
 on:
@@ -31,7 +34,7 @@ on:
   workflow_run:
     workflows: ["Build and Package Main"]
     types: [completed]
-    branches: [main]
+    branches: [main, 'v*'] # (a release's run is on its tag)
   workflow_dispatch:
 
 permissions:
@@ -46,10 +49,10 @@ concurrency:
 
 jobs:
   deploy:
-    # after a build: only one of a push to main
+    # after a build: only one of a push to main or a release
     if: >-
       github.event_name != 'workflow_run' ||
-      github.event.workflow_run.event == 'push'
+      contains(fromJSON('["push", "release"]'), github.event.workflow_run.event)
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -58,11 +61,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: The emulink submodule (only it)
         run: git submodule update --init components/emulink
-      - name: Check the scripts parse (as ES modules) and the flasher's tests pass
+      - name: Check the scripts parse (as ES modules) and their tests pass
         run: |
           for f in components/emulink/web/*.js; do node --input-type=module --check < "$f" || exit 1; done
-          node components/emulink/web/test/flasher_test.mjs
-      - name: Assemble the site (the console + the latest main build)
+          for t in components/emulink/web/test/*_test.mjs; do node "$t" || exit 1; done
+      - name: Assemble the site (the console + the newest build)
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
@@ -77,13 +80,14 @@ jobs:
           built() { [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs" --jq '.jobs[] | select(.name == "build") | .conclusion')" = success ]; }
           if [ -z "${RUN_ID:-}" ] || ! built "$RUN_ID"; then
             RUN_ID=
-            for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow package_main.yml --branch main --event push \
-                          --status completed --limit 10 --json databaseId --jq '.[].databaseId'); do
+            for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow package_main.yml --status completed --limit 100 \
+                          --json databaseId,event,headBranch \
+                          --jq '[.[] | select(.event == "release" or (.event == "push" and .headBranch == "main"))][:10][].databaseId'); do
               if built "$id"; then RUN_ID=$id; break; fi
             done
           fi
           if [ -z "$RUN_ID" ] || ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name firmware-binaries --dir artifact; then
-            echo "No main build to publish: the console goes out without firmware"
+            echo "No build to publish: the console goes out without firmware"
             rm -rf site/firmware
             exit 0
           fi
