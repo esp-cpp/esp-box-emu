@@ -348,16 +348,16 @@ What you can do from each tab:
 
 **How it works:** the firmware's composite USB device includes a vendor
 (WebUSB) interface that carries the same request/response link as
-[`tools/emulink`](./tools/emulink), plus a USB descriptor that names the
+[`emulink`](https://github.com/esp-cpp/emulink/tree/main/tools/emulink), plus a USB descriptor that names the
 landing page, which is how the browser knows where to send you. The page is
-plain HTML, CSS and JavaScript modules in [`web/`](./web) (no build step),
+plain HTML, CSS and JavaScript modules in [emulink's `web/`](https://github.com/esp-cpp/emulink/tree/main/web) (shared with tab5-emu, no build step),
 published to GitHub Pages from `main`, and it talks to the device directly
 from your browser; nothing goes through a server. Only one program can use the
 link at a time, so close `emulink` (or the page) before switching between them.
 
 Hacking on the page? Serve it locally with
 `python3 -m http.server -d web 8000` and open http://localhost:8000 (WebUSB
-needs https or localhost). See [`web/README.md`](./web/README.md) for the
+needs https or localhost). See [its README](https://github.com/esp-cpp/emulink/blob/main/web/README.md) for the
 details.
 
 ## Build the Hardware
